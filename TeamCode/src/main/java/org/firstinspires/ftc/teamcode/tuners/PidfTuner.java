@@ -10,51 +10,60 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.seattlesolvers.solverslib.controller.PIDFController;
-
-import org.firstinspires.ftc.teamcode.teleop.StaticShooterTeleOp;
+import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 /**
  * The simple PIDF tuner. Spin the flywheel at one speed, edit the gains live, watch the error.
  *
- * <p>Open the dashboard Configure tab, find {@link G}, set {@code targetTps}, then turn
- * {@code kF} until the wheels sit near the target at steady state, and {@code kP} until they get
- * there fast without overshooting. {@code kI}/{@code kD} stay 0 for a flywheel speed loop.
+ * <p>Pure PIDF: the motor's built-in velocity controller (RUN_USING_ENCODER + setVelocity) holds
+ * the target. No bang-bang, no software power loop.
  *
- * <p>Controls: A (hold) = lt + rt forward at 1.0, X (hold) = lt + rt reverse at 1.0,
- * dpad up/down = target +/-50 tps, B = stop the flywheel. Gains and {@code targetTps} are on the
- * dashboard.
+ * <p>Gains can be changed with the gamepad (works with no dashboard) or on the dashboard Configure
+ * tab under {@link PidfTunerGains}.
+ *
+ * <p>Controls (gamepad1):
+ * <ul>
+ *   <li>dpad up/down = target +/-50 tps</li>
+ *   <li>dpad left/right = select gain (kP, kI, kD, kF)</li>
+ *   <li>right bumper / left bumper = selected gain + / - one step</li>
+ *   <li>A (hold) = lt + rt forward at 1.0, X (hold) = lt + rt reverse at 1.0</li>
+ *   <li>B = stop the flywheel</li>
+ * </ul>
+ *
+ * <p>Tune kF first (kP = 0) until vel is near the target, then kP until it gets there fast
+ * without overshooting. kI/kD stay 0.
  *
  * <p>The ball path is {@code lt} + {@code rt}; the {@code roll} motor (the team's "notshooter") runs
  * at a constant 0.4 and is never a button here either. Do not wire it into A/X.
  *
- * <p>The control law is the match teleop's own ({@link StaticShooterTeleOp#flywheelPower}), so a
- * gain that looks good here is the gain that flies.
+ * <p>Gains are in the motor controller's units (repo example: kP 200, kI 0, kD 0, kF 12.1).
  *
- * <p>UNVERIFIED: no robot yet (AGENTS.md ยง0.8). This is a bench tool - strap the flywheels.
+ * <p>UNVERIFIED: no robot yet (AGENTS.md section 0.8). This is a bench tool - strap the flywheels.
  */
 @TeleOp(name = "PIDF Tuner", group = "tuners")
 public class PidfTuner extends LinearOpMode {
 
-    /** Live gains. Dashboard-editable; only this tuner reads them, never the match teleop. */
+    /** Live gains. Editable from the gamepad or the dashboard. */
     @Config
-    public static class G {
-        public static double kP = LAUNCH_KP;
-        public static double kI = LAUNCH_KI;
-        public static double kD = LAUNCH_KD;
-        public static double kF = LAUNCH_KF;
+    public static class PidfTunerGains {
+        public static double kP = 200;
+        public static double kI = 0;
+        public static double kD = 0;
+        public static double kF = 12.1;
         /** Setpoint in ticks/sec. 0 = wheels stopped, which is why it is the default. */
         public static double targetTps = DEFAULT_LAUNCH_VEL_TPS;
     }
 
     private static final double TARGET_STEP_TPS = 50.0;
+    private static final String[] GAIN_NAMES = {"kP", "kI", "kD", "kF"};
+    private static final double[] GAIN_STEPS = {5.0, 0.1, 0.1, 0.1};
 
     private DcMotorEx shooter;
     private DcMotorEx notshooter;
     private DcMotor transferL, transferR; // "lt" / "rt" - the ball path, driven by A/X
 
-    private PIDFController pidf;
     private double usedP, usedI, usedD, usedF;
+    private int selected = 0;
 
     @Override
     public void runOpMode() {
@@ -62,17 +71,17 @@ public class PidfTuner extends LinearOpMode {
 
         shooter = hardwareMap.get(DcMotorEx.class, "fly");
         shooter.setDirection(DcMotorSimple.Direction.REVERSE);
+        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         notshooter = hardwareMap.get(DcMotorEx.class, "roll");
         transferL = hardwareMap.get(DcMotor.class, "lt");
         transferR = hardwareMap.get(DcMotor.class, "rt");
-        StaticShooterTeleOp.configureFlywheelMotor(shooter, false); // same as the match
-        rebuildPids();
+        applyGains();
         notshooter.setPower(0.4);
         transferL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         transferR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         transferR.setDirection(DcMotorSimple.Direction.REVERSE);
-        telemetry.addLine("A = lt/rt forward 1.0, X = reverse 1.0, "
-                + "dpad up/down = target +/-50 tpse, B = stop flywheel.");
+        telemetry.addLine("dpad up/down = target, dpad left/right = pick gain, "
+                + "bumpers = gain -/+, A = feed, X = reverse, B = stop flywheel.");
         telemetry.update();
 
         waitForStart();
@@ -81,21 +90,33 @@ public class PidfTuner extends LinearOpMode {
             return;
         }
 
-        boolean lastUp = false, lastDown = false;
+        boolean lastUp = false, lastDown = false, lastLeft = false, lastRight = false;
+        boolean lastLB = false, lastRB = false;
         while (!isStopRequested()) {
             boolean up = gamepad1.dpad_up, down = gamepad1.dpad_down;
-            if (up && !lastUp) G.targetTps += TARGET_STEP_TPS;
-            if (down && !lastDown) G.targetTps = Math.max(0, G.targetTps - TARGET_STEP_TPS);
+            boolean left = gamepad1.dpad_left, right = gamepad1.dpad_right;
+            boolean lb = gamepad1.left_bumper, rb = gamepad1.right_bumper;
+
+            if (up && !lastUp) PidfTunerGains.targetTps += TARGET_STEP_TPS;
+            if (down && !lastDown) PidfTunerGains.targetTps = Math.max(0, PidfTunerGains.targetTps - TARGET_STEP_TPS);
+            if (right && !lastRight) selected = (selected + 1) % GAIN_NAMES.length;
+            if (left && !lastLeft) selected = (selected + GAIN_NAMES.length - 1) % GAIN_NAMES.length;
+            if (rb && !lastRB) adjustSelected(GAIN_STEPS[selected]);
+            if (lb && !lastLB) adjustSelected(-GAIN_STEPS[selected]);
             lastUp = up;
             lastDown = down;
+            lastLeft = left;
+            lastRight = right;
+            lastLB = lb;
+            lastRB = rb;
 
-            if (gainsChanged()) rebuildPids();
+            if (gainsChanged()) applyGains();
 
             updateTransfer();
 
-            double target = gamepad1.b ? 0.0 : G.targetTps;
+            double target = gamepad1.b ? 0.0 : PidfTunerGains.targetTps;
             if (target > 0) {
-                shooter.setPower(StaticShooterTeleOp.flywheelPower(pidf, shooter.getVelocity(), target));
+                shooter.setVelocity(target);
             } else {
                 stopWheels();
             }
@@ -104,6 +125,15 @@ public class PidfTuner extends LinearOpMode {
             sleep(20);
         }
         stopAll();
+    }
+
+    private void adjustSelected(double delta) {
+        switch (selected) {
+            case 0: PidfTunerGains.kP = Math.max(0, PidfTunerGains.kP + delta); break;
+            case 1: PidfTunerGains.kI = Math.max(0, PidfTunerGains.kI + delta); break;
+            case 2: PidfTunerGains.kD = Math.max(0, PidfTunerGains.kD + delta); break;
+            default: PidfTunerGains.kF = Math.max(0, PidfTunerGains.kF + delta); break;
+        }
     }
 
     /** A / X drive {@code lt} and {@code rt} and nothing else, exactly like the match teleop. */
@@ -120,27 +150,32 @@ public class PidfTuner extends LinearOpMode {
         telemetry.addData("target tps", "%.0f", target);
         telemetry.addData("vel", v);                 // graph vel against target tps
         telemetry.addData("err", target - v);
-        telemetry.addData("kP kI kD kF", "%.6f %.6f %.6f %.6f", G.kP, G.kI, G.kD, G.kF);
+        telemetry.addData("selected gain", GAIN_NAMES[selected]);
+        telemetry.addData("kP", "%.3f", PidfTunerGains.kP);
+        telemetry.addData("kI", "%.3f", PidfTunerGains.kI);
+        telemetry.addData("kD", "%.3f", PidfTunerGains.kD);
+        telemetry.addData("kF", "%.3f", PidfTunerGains.kF);
         telemetry.addData("Transfer (lt/rt)", gamepad1.a ? "IN 1.0"
                 : gamepad1.x ? "REV -1.0" : "0");
         telemetry.addData("Roller", String.format("%.2f", ROLL_POWER));
-        if (G.targetTps <= 0) {
-            telemetry.addLine("targetTps is 0 - set it on the dashboard or press dpad up.");
+        if (PidfTunerGains.targetTps <= 0) {
+            telemetry.addLine("targetTps is 0 - press dpad up or set it on the dashboard.");
         }
         telemetry.update();
     }
 
-    /** A gain change must start from a clean controller: the old integral is not valid for new gains. */
     private boolean gainsChanged() {
-        return G.kP != usedP || G.kI != usedI || G.kD != usedD || G.kF != usedF;
+        return PidfTunerGains.kP != usedP || PidfTunerGains.kI != usedI || PidfTunerGains.kD != usedD || PidfTunerGains.kF != usedF;
     }
 
-    private void rebuildPids() {
-        usedP = G.kP;
-        usedI = G.kI;
-        usedD = G.kD;
-        usedF = G.kF;
-        pidf = new PIDFController(usedP, usedI, usedD, usedF);
+    /** Pushes the current gains into the motor's built-in velocity PIDF. */
+    private void applyGains() {
+        usedP = PidfTunerGains.kP;
+        usedI = PidfTunerGains.kI;
+        usedD = PidfTunerGains.kD;
+        usedF = PidfTunerGains.kF;
+        shooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(usedP, usedI, usedD, usedF));
     }
 
     private void stopWheels() {

@@ -27,7 +27,6 @@ import java.util.List;
  *
  * <p>THE BALL PATH IS {@code lt}/{@code rt} AND NOTHING ELSE. The motor the team calls
  * "notshooter" (hardware name {@code roll}) is not the intake and is not the transfer: it runs at a
- * constant {@link #ROLL_POWER} and this code never pulses it, reverses it, or stops it mid-match.
  * Do not add it to A/X again - that was a bug, corrected 2026-11-10.
  *
  * Controls (on {@link #mechanismPad()}; gamepad1 here, gamepad2 in the auto-aim teleops):
@@ -35,8 +34,7 @@ import java.util.List;
  *   X (hold)      lt + rt reverse at TRANSFER_POWER (clear a jam)
  *   B             toggle flower intake
  *   Y             toggle shooter (ON at start)
- *   Right bumper  HOLD = shoot sequence. Gate to {@link #GATE_FIRE_POS} (0.55) and both transfers
- *                 at full power; releasing restores the gate to {@link #GATE_REST_POS} (0.75).
+
  *
  * Extension seams (used by the auto-aim teleops, no behaviour change here):
  *   {@link #beforeLoop()}   runs after the bulk cache is cleared, before anything reads a sensor
@@ -216,7 +214,6 @@ public class StaticShooterTeleOp extends OpMode {
 
     // ------------------------------------------------------------- ball path
     /**
-     * A / X drive {@code lt} and {@code rt} and nothing else. Both at {@link #TRANSFER_POWER}.
      * A wins if both are held, which is the safer of the two when a ball is jammed.
      */
     private void updateTransfer() {

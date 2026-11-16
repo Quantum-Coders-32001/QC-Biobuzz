@@ -25,40 +25,42 @@ import java.util.List;
  *
  * <p>Gamepad 1 (driver): left stick = drive, right stick X = turn (robot-centric mecanum).
  * HOLD right bumper = auto-align: the whole robot turns until the midpoint of the two
- * AprilTags (Limelight pipeline 1) is centered. If both tags are not visible, the
+ * AprilTags (Limelight) is centered. If both tags are not visible, the
  * right stick turns the robot as normal.
+ * A (press) = toggle the flower: first press drops it, next press pulls it back up, and so on.
  *
  * <p>Gamepad 2 (operator):
  * <ul>
- *   <li>A or B (hold) = lt + rt transfer.</li>
- *   <li>Right bumper (press) = blocker opens (0.75) for 3 s while lt + rt run, then the
- *       blocker returns to 0.55.</li>
+ *   <li>A or B (hold) = lt + rt transfer at transferPower (1.0).</li>
+ *   <li>X (hold) = lt + rt transfer in reverse at reverseTransferPower (1.0).</li>
+ *   <li>Right bumper (press) = blocker opens for blockerOpenSeconds while lt + rt run at
+ *       shootTransferPower (0.7), then the blocker returns to its closed position.</li>
+ *   <li>Dpad up = target velocity +50 TPS, dpad down = target velocity -50 TPS.</li>
  * </ul>
  *
- * <p>The "blocker" servo rests at 0.55 the whole time except during the 3 s feed.
- * While feeding (A, B, or the timed sequence) the flywheel switches to bang-bang.
+ * <p>Bang-bang is NOT defined here. The target speed, deadband and power all come from
+ * {@code RobotConstants} (BANG_TARGET_TPS, BANG_DEADBAND_TPS, BANG_POWER), so the teleop and the
+ * autos use one set of numbers. While feeding (A, B, or the timed sequence) the flywheel runs the
+ * bang-bang relay; otherwise it holds speed with feedforward + P.
  */
-@TeleOp(name = "Shooter TeleOp", group = "teleop")
-public class ShooterTeleOp extends LinearOpMode {
+@TeleOp(name = "Red TeleOp", group = "teleop")
+public class RedShooterTeleOp extends LinearOpMode {
 
     @Config("Shooter TeleOp")
     public static class G {
-        // Setpoints.
-        // The three bang-bang numbers are SEEDED from RobotConstants (static-imported at the top of
-        // this file) so there is one canonical value instead of two copies that drift apart. They
-        // stay non-final so the dashboard can still tune them live; the Ivy auto reads the
-        // RobotConstants copy, so a value you settle on here has to be pasted back there.
-        public static double targetTps = BANG_TARGET_TPS;
-        public static double transferPower = 1.0;
+        public static double transferPower = 1.0;        // A / B transfer
+        public static double shootTransferPower = 0.7;   // right bumper shoot sequence
+        public static double reverseTransferPower = 1.0; // X reverse transfer
 
-        // Flywheel (tuned values from the PIDF Tuner)
+        // Flywheel feedforward + P (used when not feeding). Target speed comes from RobotConstants.
         public static double kP = 0.03;
         public static double kI = 0;
         public static double kD = 0;
         public static double kF = 1;
         public static double maxTps = 2540;
-        public static double deadbandTps = BANG_DEADBAND_TPS;
-        public static double bangPower = BANG_POWER;
+
+        // Dpad velocity adjustment step
+        public static double velocityStepTps = 25;
 
         // Blocker gate
         public static double blockerClosedPos = 0.55;
@@ -66,13 +68,13 @@ public class ShooterTeleOp extends LinearOpMode {
         public static double blockerOpenSeconds = 2.0;
 
         // Limelight auto-align
-        public static int alignPipeline = 1;
-        public static double alignKp = 0.02;          // turn power per degree of error
-        public static double alignKs = 0.05;          // minimum power to overcome friction
+        public static int alignPipeline = 0;
+        public static double alignKp = 0.015;         // turn power per degree of error
+        public static double alignKs = 0.03;          // minimum power to overcome friction
         public static double alignMaxPower = 0.2;
-        public static double alignDeadbandDeg = 1.0;  // within this, stop turning
+        public static double alignDeadbandDeg = 3.0;  // within this, stop turning
         public static double alignOffsetDeg = 0.0;    // trim if the camera is not centered on the robot
-        public static double maxStalenessMs = 150;    // ignore results older than this
+        public static double maxStalenessMs = 60;     // ignore results older than this
     }
 
     // Drivetrain hardware names. Change these to match your configuration.
@@ -83,15 +85,23 @@ public class ShooterTeleOp extends LinearOpMode {
 
     private static final double STICK_DEADBAND = 0.05;
 
-    public static final String SHOOTER_NAME = "fly";
+    // Not in RobotConstants (it only has GATE_NAME = "gate"), so this one stays here.
     public static final String BLOCKER_NAME = "block";
-    public static final String LIMELIGHT_NAME = "limelight";
+
+    // Flower servos (same names and positions as ivyCommands dropFlower / pullUpFlower)
+    private static final String RFLWR_NAME = "rflwr";
+    private static final String LFLWR_NAME = "lflwr";
+    private static final double RFLWR_DROP_POS = 0.05;
+    private static final double LFLWR_DROP_POS = 0.95;
+    private static final double RFLWR_UP_POS = 0.95;
+    private static final double LFLWR_UP_POS = 0.05;
 
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;
     private DcMotor roll;
     private DcMotor transferL, transferR;
     private Servo blocker;
+    private Servo rflwr, lflwr;
     private Limelight3A limelight;
     private VoltageSensor voltageSensor;
 
@@ -99,10 +109,19 @@ public class ShooterTeleOp extends LinearOpMode {
     private double integral, lastError;
     private long lastTimeNs;
 
+    // Adjustable target velocity (starts at the RobotConstants value)
+    private double targetVelocity = BANG_TARGET_TPS;
+    private boolean prevGp2DpadUp = false;
+    private boolean prevGp2DpadDown = false;
+
     // Blocker sequence state
     private final ElapsedTime blockerTimer = new ElapsedTime();
     private boolean blockerSequenceActive = false;
     private boolean prevGp2RightBumper = false;
+
+    // Flower toggle state
+    private boolean flowerDown = false;
+    private boolean prevGp1A = false;
 
     // Auto-align telemetry
     private boolean aligning = false;
@@ -144,6 +163,10 @@ public class ShooterTeleOp extends LinearOpMode {
         blocker = hardwareMap.get(Servo.class, BLOCKER_NAME);
         blocker.setPosition(G.blockerClosedPos);
 
+        rflwr = hardwareMap.get(Servo.class, RFLWR_NAME);
+        lflwr = hardwareMap.get(Servo.class, LFLWR_NAME);
+        lflwr.setDirection(Servo.Direction.FORWARD);
+
         limelight = hardwareMap.get(Limelight3A.class, LIMELIGHT_NAME);
         limelight.setPollRateHz(100);
         limelight.pipelineSwitch(G.alignPipeline);
@@ -152,10 +175,10 @@ public class ShooterTeleOp extends LinearOpMode {
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
         resetController();
-        roll.setPower(0.4);
 
-        telemetry.addLine("GP1: sticks = drive, hold RB = auto-align to AprilTags. "
-                + "GP2: A or B = transfer, RB = blocker open + transfer for 3 s.");
+        telemetry.addLine("GP1: sticks = drive, hold RB = auto-align to AprilTags, A = flower drop/pull up. "
+                + "GP2: A or B = transfer, X = reverse transfer, RB = blocker open + transfer, "
+                + "dpad up/down = velocity +/-50.");
         telemetry.update();
 
         waitForStart();
@@ -167,7 +190,9 @@ public class ShooterTeleOp extends LinearOpMode {
         while (!isStopRequested()) {
             if (gainsChanged()) resetController();
 
+            updateTargetVelocity();
             updateBlocker();
+            updateFlower();
             updateDrive();
             updateTransfer();
             updateFlywheel();
@@ -176,6 +201,41 @@ public class ShooterTeleOp extends LinearOpMode {
             sleep(20);
         }
         stopAll();
+    }
+
+    // ------------------------------------------------------- target velocity
+    /** GP2 dpad up (rising edge) = +velocityStepTps, dpad down (rising edge) = -velocityStepTps. */
+    private void updateTargetVelocity() {
+        boolean up = gamepad2.dpad_up;
+        boolean down = gamepad2.dpad_down;
+
+        if (up && !prevGp2DpadUp) {
+            targetVelocity += G.velocityStepTps;
+        }
+        if (down && !prevGp2DpadDown) {
+            targetVelocity -= G.velocityStepTps;
+        }
+        if (targetVelocity < 0) targetVelocity = 0;
+
+        prevGp2DpadUp = up;
+        prevGp2DpadDown = down;
+    }
+
+    // ----------------------------------------------------------------- flower
+    /** GP1 A (rising edge) toggles the flower: drop, then pull up on the next press, and so on. */
+    private void updateFlower() {
+        boolean a = gamepad1.a;
+        if (a && !prevGp1A) {
+            flowerDown = !flowerDown;
+            if (flowerDown) {
+                rflwr.setPosition(RFLWR_DROP_POS);
+                lflwr.setPosition(LFLWR_DROP_POS);
+            } else {
+                rflwr.setPosition(RFLWR_UP_POS);
+                lflwr.setPosition(LFLWR_UP_POS);
+            }
+        }
+        prevGp1A = a;
     }
 
     // ------------------------------------------------------------------ drive
@@ -278,25 +338,41 @@ public class ShooterTeleOp extends LinearOpMode {
 
     /**
      * Runs lt/rt while feeding, otherwise 0.
-     * Same direction as the tuner's A button: rt is reversed through its motor direction.
+     * A / B held = transferPower (1.0). X held = reverse at reverseTransferPower (1.0).
+     * Right bumper shoot sequence = shootTransferPower (0.7).
+     * Priority: A / B, then X, then the shoot sequence.
+     * Feeding direction is negative motor power (rt is reversed through its motor direction),
+     * so reverse is positive motor power.
+     * The roller runs at ROLL_POWER from the first loop after Play, never during INIT.
      */
     private void updateTransfer() {
-        double power = isFeeding() ? -Range.clip(G.transferPower, 0.0, 1.0) : 0.0;
+        double power = 0.0;
+        if (gamepad2.a || gamepad2.b) {
+            power = -Range.clip(G.transferPower, 0.0, 1.0);
+        } else if (gamepad2.x) {
+            power = Range.clip(G.reverseTransferPower, 0.0, .7);
+        } else if (blockerSequenceActive) {
+            power = -Range.clip(G.shootTransferPower, 0.0, 1.0);
+        }
         transferL.setPower(power);
         transferR.setPower(power);
-        roll.setPower(0.4);
+        roll.setPower(ROLL_POWER);
     }
 
     // -------------------------------------------------------------- flywheel
+    /**
+     * Feeding: the bang-bang relay. Not feeding: feedforward + P to the same target.
+     * The target starts at BANG_TARGET_TPS and is adjusted with GP2 dpad up/down.
+     */
     private void updateFlywheel() {
-        double target = G.targetTps;
+        double target = targetVelocity;
         double velocity = shooter.getVelocity();
 
         if (target <= 0) {
             shooter.setPower(0);
             resetController();
         } else if (isFeeding()) {
-            shooter.setPower(velocity < target - G.deadbandTps ? G.bangPower : 0);
+            shooter.setPower(velocity < target - BANG_DEADBAND_TPS ? BANG_POWER : 0);
         } else {
             shooter.setPower(pidfPower(target, velocity));
         }
@@ -344,9 +420,10 @@ public class ShooterTeleOp extends LinearOpMode {
     // ---------------------------------------------------------------- helpers
     private void pushTelemetry() {
         double v = shooter.getVelocity();
-        telemetry.addData("target tps", "%.0f", G.targetTps);
+        telemetry.addData("target velocity", "%.0f", targetVelocity);
         telemetry.addData("vel", v);
-        telemetry.addData("err", G.targetTps - v);
+        telemetry.addData("err", targetVelocity - v);
+        telemetry.addData("feeding (bang-bang)", isFeeding());
         telemetry.addData("transfer power", "%.2f", G.transferPower);
         telemetry.addData("voltage", "%.2f", voltageSensor.getVoltage());
         telemetry.addData("aligning (GP1 RB)", aligning);
