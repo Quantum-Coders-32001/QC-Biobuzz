@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -26,10 +25,11 @@ import com.qualcomm.robotcore.util.Range;
  *
  * <p>lt + rt always run at transferPower (1.0). The roller always runs at ROLL_POWER.
  *
- * <p>The flywheel is held by the motor controller's own velocity PIDF (RUN_USING_ENCODER +
- * setVelocity), not a bang-bang relay. The gains are LAUNCH_KP / LAUNCH_KI / LAUNCH_KD /
- * LAUNCH_KF in {@code RobotConstants}, and the starting target is BANG_TARGET_TPS, so the teleop
- * and the autos use one set of numbers.
+ * <p>Flywheel control is the same as the Shooter subsystem in DecodePublicRelease: the motor runs
+ * RUN_WITHOUT_ENCODER with FLOAT zero-power. While NOT shooting (blocker closed) a software PID
+ * with feedforward and voltage compensation spins it up. While shooting (blocker open) it runs the
+ * bang-bang relay: full power when RPM is below target - deadband, otherwise 0. Speeds are
+ * converted from ticks/sec to RPM so the original P / F / deadband numbers carry over unchanged.
  */
 @TeleOp(name = "Blue TeleOp", group = "teleop")
 public class BlueShooterTeleOp extends LinearOpMode {
@@ -66,6 +66,17 @@ public class BlueShooterTeleOp extends LinearOpMode {
     private static final double RFLWR_UP_POS = 0.95;
     private static final double LFLWR_UP_POS = 0.05;
 
+    // Flywheel numbers copied from DecodePublicRelease (RobotConstants / Shooter / PIDController).
+    // TICKS_PER_REV converts this robot's ticks/sec into the RPM those numbers were tuned in.
+    private static final double TICKS_PER_REV = 28;
+    private static final double SHOOTER_P = 0.006;
+    private static final double SHOOTER_I = 0;
+    private static final double SHOOTER_D = 0;
+    private static final double SHOOTER_F = 1;
+    private static final double DEADBAND_RPM = 15;
+    private static final double BANG_VELOCITY = 1;
+    private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
+
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;
     private DcMotor roll;
@@ -73,6 +84,9 @@ public class BlueShooterTeleOp extends LinearOpMode {
     private Servo blocker;
     private Servo rflwr, lflwr;
     private VoltageSensor voltageSensor;
+
+    private PIDController shooterPid;
+    private double lastShooterPower = Double.NaN;
 
     // Adjustable target velocity (starts at the RobotConstants value)
     private double targetVelocity = BANG_TARGET_TPS;
@@ -107,12 +121,11 @@ public class BlueShooterTeleOp extends LinearOpMode {
         br.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         shooter = hardwareMap.get(DcMotorEx.class, SHOOTER_NAME);
-        StaticShooterTeleOp.configureFlywheelMotor(shooter, false);
         shooter.setDirection(DcMotorSimple.Direction.REVERSE); // same as the tuner
-        // Velocity PIDF runs on the motor controller, so the motor must be in RUN_USING_ENCODER.
-        shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        shooter.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
-                new PIDFCoefficients(LAUNCH_KP, LAUNCH_KI, LAUNCH_KD, LAUNCH_KF));
+        // Same motor setup as DecodePublicRelease Shooter: power-driven, floats when off.
+        shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooterPid = new PIDController(SHOOTER_P, SHOOTER_I, SHOOTER_D, SHOOTER_F, true);
 
         roll = hardwareMap.get(DcMotor.class, ROLL_NAME);
         transferL = hardwareMap.get(DcMotor.class, TRANSFER_L_NAME);
@@ -252,14 +265,36 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
     // -------------------------------------------------------------- flywheel
     /**
-     * Always the motor controller's velocity PIDF (setVelocity).
-     * The target starts at BANG_TARGET_TPS and is adjusted with GP1 dpad up/down.
+     * Same logic as DecodePublicRelease Shooter#update. Blocker closed = PID spin-up; blocker open
+     * (shooting) = bang-bang relay. Works in RPM, converted from this robot's ticks/sec.
      */
     private void updateFlywheel() {
-        if (targetVelocity <= 0) {
-            shooter.setPower(0);
+        double targetRPM = targetVelocity * 60.0 / TICKS_PER_REV;
+        double currentRPM = shooter.getVelocity() * 60.0 / TICKS_PER_REV;
+
+        if (targetRPM <= 0) {
+            setShooterPowerCached(0);
+            return;
+        }
+
+        if (!blockerSequenceActive) {
+            double pidOutput = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
+            setShooterPowerCached(pidOutput);
         } else {
-            shooter.setVelocity(targetVelocity);
+            if (currentRPM < targetRPM - DEADBAND_RPM) {
+                setShooterPowerCached(BANG_VELOCITY);
+            } else {
+                setShooterPowerCached(0);
+            }
+        }
+    }
+
+    /** Only writes the motor when the power changed by more than the threshold. */
+    private void setShooterPowerCached(double power) {
+        if (Double.isNaN(lastShooterPower)
+                || Math.abs(power - lastShooterPower) > SHOOTER_MOTOR_THRESHOLD) {
+            shooter.setPower(power);
+            lastShooterPower = power;
         }
     }
 
@@ -282,5 +317,70 @@ public class BlueShooterTeleOp extends LinearOpMode {
         if (transferL != null) { transferL.setPower(0); transferR.setPower(0); }
         if (roll != null) roll.setPower(0);
         if (blocker != null) blocker.setPosition(G.blockerClosedPos);
+    }
+
+    /** Copy of DecodePublicRelease controlSystems/PIDController, unchanged. */
+    private static class PIDController {
+        private double kP, kI, kD, kF, integral, lastError, lastTime;
+        private boolean isVelocity;
+        private double deadband = 0.15;
+        private double ffRampRange = 5.0; // Angle range over which kF is linearly ramped
+
+        PIDController(double p, double i, double d, double f, boolean velocityMode) {
+            kP = p;
+            kI = i;
+            kD = d;
+            kF = f;
+            lastTime = System.nanoTime() / 1e9;
+            isVelocity = velocityMode;
+            reset();
+        }
+
+        double update(double target, double current, double voltage) {
+            double currentTime = System.nanoTime() / 1e9;
+            double dt = currentTime - lastTime;
+            if (dt <= 0) return 0;
+
+            lastTime = currentTime;
+
+            double error = target - current;
+            double absError = Math.abs(error);
+
+            // --- DEADBAND LOGIC ---
+            if (!isVelocity && absError < deadband) {
+                integral = 0;
+                lastError = error;
+                return 0;
+            }
+
+            if (kI != 0) {
+                integral += error * dt;
+                integral = Range.clip(integral, -1, 1);
+            } else {
+                integral = 0;
+            }
+
+            double derivative = (error - lastError) / dt;
+            lastError = error;
+
+            double ff = 0;
+            if (isVelocity) {
+                ff = kF * (target / 5200);
+            } else {
+                double ffScale = Math.min(absError / ffRampRange, 1.0);
+                ff = Math.signum(error) * kF * ffScale;
+            }
+
+            double voltageComp = 12.0 / Math.max(voltage, 1.0);
+            double output = (ff + (kP * error) + (kI * integral) + (kD * derivative)) * voltageComp;
+
+            return Range.clip(output, -1, 1);
+        }
+
+        void reset() {
+            lastTime = System.nanoTime() / 1e9;
+            integral = 0;
+            lastError = 0;
+        }
     }
 }

@@ -6,12 +6,10 @@ import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
-import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.hardwareMap;
 import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
 
 import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
@@ -24,7 +22,6 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
-import org.firstinspires.ftc.teamcode.teleop.StaticShooterTeleOp;
 
 import java.util.HashMap;
 import java.util.List;
@@ -62,10 +59,10 @@ public class ivyCommands {
         righttransfer.setDirection(DcMotorSimple.Direction.FORWARD);
         notshooter = hw.get(DcMotor.class, "roll");
 
-        // Same setup as the match teleop: RUN_WITHOUT_ENCODER, because bang-bang runs here in software.
+        // RUN_WITHOUT_ENCODER, because bang-bang runs here in software.
         // Check getVelocity() reads POSITIVE when the wheel spins the shooting way, or the loop below
         // stays "below target" forever and the wheel just runs flat out.
-        StaticShooterTeleOp.configureFlywheelMotor(shooter, true);
+        shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         gate = hw.get(Servo.class, "block");
         rflwr = hw.get(Servo.class, "rflwr");
