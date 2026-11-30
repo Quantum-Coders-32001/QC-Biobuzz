@@ -16,27 +16,29 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 /**
- * Shooter teleop (single gamepad).
+ * Shooter teleop (two gamepads).
  *
  * <p>Gamepad 1 (driver): left stick = drive, right stick X = turn (robot-centric mecanum).
- * Right bumper (press) = blocker opens for blockerOpenSeconds, then returns to its closed position.
  * A (press) = toggle the flower: first press drops it, next press pulls it back up, and so on.
+ *
+ * <p>Gamepad 2 (operator):
  * Dpad up = target velocity +25 TPS, dpad down = target velocity -25 TPS.
+ * A (hold) = lt + rt feed at transferPower (1.0). B (hold) = lt + rt reverse at -transferPower.
+ * Right bumper (press) = launch: blocker opens for blockerOpenSeconds, then returns to its closed position.
  *
- * <p>lt + rt always run at transferPower (1.0). The roller always runs at ROLL_POWER.
+ * <p>lt + rt are off unless A or B on gamepad 2 is held. The roller always runs at ROLL_POWER.
  *
- * <p>Flywheel control is the same as the Shooter subsystem in DecodePublicRelease: the motor runs
- * RUN_WITHOUT_ENCODER with FLOAT zero-power. While NOT shooting (blocker closed) a software PID
- * with feedforward and voltage compensation spins it up. While shooting (blocker open) it runs the
- * bang-bang relay: full power when RPM is below target - deadband, otherwise 0. Speeds are
- * converted from ticks/sec to RPM so the original P / F / deadband numbers carry over unchanged.
+ * <p>Flywheel control: the motor runs RUN_WITHOUT_ENCODER with FLOAT zero-power, held by the
+ * software PID from DecodePublicRelease (feedforward + P, voltage compensated) ALL the time,
+ * including while the blocker is open and balls are firing. There is no bang-bang relay. Speeds are
+ * converted from ticks/sec to RPM so the original P / F numbers carry over unchanged.
  */
 @TeleOp(name = "Blue TeleOp", group = "teleop")
 public class BlueShooterTeleOp extends LinearOpMode {
 
     @Config("Shooter TeleOp")
     public static class G {
-        public static double transferPower = 1.0;        // lt + rt, always on
+        public static double transferPower = 1.0;        // lt + rt while GP2 A (feed) or B (reverse) is held
 
         // Dpad velocity adjustment step
         public static double velocityStepTps = 25;
@@ -53,29 +55,28 @@ public class BlueShooterTeleOp extends LinearOpMode {
     private static final String BL_NAME = "bl";
     private static final String BR_NAME = "br";
 
-    private static final double STICK_DEADBAND = 0.05;
-
     // Not in RobotConstants (it only has GATE_NAME = "gate"), so this one stays here.
     public static final String BLOCKER_NAME = "block";
 
     // Flower servos (same names and positions as ivyCommands dropFlower / pullUpFlower)
     private static final String RFLWR_NAME = "rflwr";
     private static final String LFLWR_NAME = "lflwr";
-    private static final double RFLWR_DROP_POS = 0.05;
+    private static final double RFLWR_DROP_POS = 0.015;
     private static final double LFLWR_DROP_POS = 0.95;
     private static final double RFLWR_UP_POS = 0.95;
-    private static final double LFLWR_UP_POS = 0.05;
+    private static final double LFLWR_UP_POS = 0.015;
 
     // Flywheel numbers copied from DecodePublicRelease (RobotConstants / Shooter / PIDController).
     // TICKS_PER_REV converts this robot's ticks/sec into the RPM those numbers were tuned in.
     private static final double TICKS_PER_REV = 28;
-    private static final double SHOOTER_P = 0.006;
+    private static final double SHOOTER_P = 0.005;
     private static final double SHOOTER_I = 0;
     private static final double SHOOTER_D = 0;
-    private static final double SHOOTER_F = 1;
-    private static final double DEADBAND_RPM = 15;
-    private static final double BANG_VELOCITY = 1;
+    private static final double SHOOTER_F = 0.95;
     private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
+
+    // Starting flywheel target in ticks/sec (the autos still use BANG_TARGET_TPS from RobotConstants).
+    private static final double START_TARGET_TPS = 2400;
 
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;
@@ -88,15 +89,15 @@ public class BlueShooterTeleOp extends LinearOpMode {
     private PIDController shooterPid;
     private double lastShooterPower = Double.NaN;
 
-    // Adjustable target velocity (starts at the RobotConstants value)
-    private double targetVelocity = BANG_TARGET_TPS;
-    private boolean prevGp1DpadUp = false;
-    private boolean prevGp1DpadDown = false;
+    // Adjustable target velocity (ticks/sec), starts at 2400
+    private double targetVelocity = START_TARGET_TPS;
+    private boolean prevGp2DpadUp = false;
+    private boolean prevGp2DpadDown = false;
 
     // Blocker sequence state
     private final ElapsedTime blockerTimer = new ElapsedTime();
     private boolean blockerSequenceActive = false;
-    private boolean prevGp1RightBumper = false;
+    private boolean prevGp2RightBumper = false;
 
     // Flower toggle state
     private boolean flowerDown = false;
@@ -146,8 +147,8 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
-        telemetry.addLine("GP1: sticks = drive, RB = blocker open, "
-                + "A = flower drop/pull up, dpad up/down = velocity +/-25.");
+        telemetry.addLine("GP1: sticks = drive, A = flower drop/pull up. "
+                + "GP2: dpad up/down = velocity +/-25, A = feed, B = reverse, RB = launch.");
         telemetry.update();
 
         waitForStart();
@@ -171,21 +172,21 @@ public class BlueShooterTeleOp extends LinearOpMode {
     }
 
     // ------------------------------------------------------- target velocity
-    /** GP1 dpad up (rising edge) = +velocityStepTps, dpad down (rising edge) = -velocityStepTps. */
+    /** GP2 dpad up (rising edge) = +velocityStepTps, dpad down (rising edge) = -velocityStepTps. */
     private void updateTargetVelocity() {
-        boolean up = gamepad1.dpad_up;
-        boolean down = gamepad1.dpad_down;
+        boolean up = gamepad2.dpad_up;
+        boolean down = gamepad2.dpad_down;
 
-        if (up && !prevGp1DpadUp) {
+        if (up && !prevGp2DpadUp) {
             targetVelocity += G.velocityStepTps;
         }
-        if (down && !prevGp1DpadDown) {
+        if (down && !prevGp2DpadDown) {
             targetVelocity -= G.velocityStepTps;
         }
         if (targetVelocity < 0) targetVelocity = 0;
 
-        prevGp1DpadUp = up;
-        prevGp1DpadDown = down;
+        prevGp2DpadUp = up;
+        prevGp2DpadDown = down;
     }
 
     // ----------------------------------------------------------------- flower
@@ -208,40 +209,37 @@ public class BlueShooterTeleOp extends LinearOpMode {
     // ------------------------------------------------------------------ drive
     /** Robot-centric mecanum. */
     private void updateDrive() {
-        double rawY = -gamepad1.left_stick_y;
-        double rawX = gamepad1.left_stick_x;
-        double y = Math.abs(rawY) > STICK_DEADBAND ? rawY : 0;
-        double x = Math.abs(rawX) > STICK_DEADBAND ? rawX : 0;
+        double y = -gamepad1.left_stick_y; // Remember, Y stick value is reversed
+        double x = gamepad1.left_stick_x * 1.1; // Counteract imperfect strafing
         double rx = gamepad1.right_stick_x;
 
-        double frontLeftPower = y + x + rx;
-        double frontRightPower = y - x - rx;
-        double backLeftPower = y - x + rx;
-        double backRightPower = y + x - rx;
+        // Denominator is the largest motor power (absolute value) or 1
+        // This ensures all the powers maintain the same ratio,
+        // but only if at least one is out of the range [-1, 1]
+        double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
+        double frontLeftPower = (y + x + rx) / denominator;
+        double backLeftPower = (y - x + rx) / denominator;
+        double frontRightPower = (y - x - rx) / denominator;
+        double backRightPower = (y + x - rx) / denominator;
 
-        double maxPower = Math.max(1.0, Math.max(
-                Math.abs(frontLeftPower),
-                Math.max(Math.abs(frontRightPower),
-                        Math.max(Math.abs(backLeftPower), Math.abs(backRightPower)))));
-
-        fl.setPower(frontLeftPower / maxPower);
-        fr.setPower(frontRightPower / maxPower);
-        bl.setPower(backLeftPower / maxPower);
-        br.setPower(backRightPower / maxPower);
+        fl.setPower(frontLeftPower);
+        bl.setPower(backLeftPower);
+        fr.setPower(frontRightPower);
+        br.setPower(backRightPower);
     }
 
     // ---------------------------------------------------------------- blocker
     /**
-     * GP1 right bumper (rising edge) opens the blocker for blockerOpenSeconds, then closes it.
+     * GP2 right bumper (rising edge) launches: opens the blocker for blockerOpenSeconds, then closes it.
      * Pressing again while the sequence is running is ignored.
      */
     private void updateBlocker() {
-        boolean rb = gamepad1.right_bumper;
-        if (rb && !prevGp1RightBumper && !blockerSequenceActive) {
+        boolean rb = gamepad2.right_bumper;
+        if (rb && !prevGp2RightBumper && !blockerSequenceActive) {
             blockerSequenceActive = true;
             blockerTimer.reset();
         }
-        prevGp1RightBumper = rb;
+        prevGp2RightBumper = rb;
 
         if (blockerSequenceActive && blockerTimer.seconds() >= G.blockerOpenSeconds) {
             blockerSequenceActive = false;
@@ -252,12 +250,15 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
     // --------------------------------------------------------------- transfer
     /**
-     * lt + rt always run at transferPower (1.0). Feeding direction is negative motor power
-     * (rt is reversed through its motor direction).
+     * GP2 A (hold) feeds lt + rt at transferPower (feeding direction is negative motor power,
+     * since rt is reversed through its motor direction). GP2 B (hold) runs them the opposite way
+     * at the same power. Neither held = off.
      * The roller runs at ROLL_POWER from the first loop after Play, never during INIT.
      */
     private void updateTransfer() {
-        double power = -Range.clip(G.transferPower, 0.0, 1.0);
+        double power = gamepad2.a ? -Range.clip(G.transferPower, 0.0, 1.0)
+                : gamepad2.b ? Range.clip(G.transferPower, 0.0, 1.0)
+                : 0.0;
         transferL.setPower(power);
         transferR.setPower(power);
         roll.setPower(ROLL_POWER);
@@ -265,8 +266,8 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
     // -------------------------------------------------------------- flywheel
     /**
-     * Same logic as DecodePublicRelease Shooter#update. Blocker closed = PID spin-up; blocker open
-     * (shooting) = bang-bang relay. Works in RPM, converted from this robot's ticks/sec.
+     * PID with feedforward and voltage compensation, always (also while firing).
+     * Works in RPM, converted from this robot's ticks/sec.
      */
     private void updateFlywheel() {
         double targetRPM = targetVelocity * 60.0 / TICKS_PER_REV;
@@ -277,16 +278,8 @@ public class BlueShooterTeleOp extends LinearOpMode {
             return;
         }
 
-        if (!blockerSequenceActive) {
-            double pidOutput = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
-            setShooterPowerCached(pidOutput);
-        } else {
-            if (currentRPM < targetRPM - DEADBAND_RPM) {
-                setShooterPowerCached(BANG_VELOCITY);
-            } else {
-                setShooterPowerCached(0);
-            }
-        }
+        double pidOutput = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
+        setShooterPowerCached(pidOutput);
     }
 
     /** Only writes the motor when the power changed by more than the threshold. */
