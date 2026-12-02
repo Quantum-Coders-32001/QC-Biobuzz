@@ -28,13 +28,14 @@ import com.qualcomm.robotcore.util.Range;
  *
  * <p>lt + rt are off unless A or B on gamepad 2 is held. The roller always runs at ROLL_POWER.
  *
- * <p>Flywheel control: the motor runs RUN_WITHOUT_ENCODER with FLOAT zero-power, held by the
- * software PID from DecodePublicRelease (feedforward + P, voltage compensated) ALL the time,
- * including while the blocker is open and balls are firing. There is no bang-bang relay. Speeds are
- * converted from ticks/sec to RPM so the original P / F numbers carry over unchanged.
+ * <p>Flywheel control: the motor runs RUN_WITHOUT_ENCODER with FLOAT zero-power. Same hybrid as
+ * ivyCommands / HybridShooterTuner: software PIDF (feedforward + P, voltage compensated to the
+ * 13V the gains were tuned at) while NOT feeding, and bang-bang (full power below target, off
+ * once there) while feeding (GP2 A held or the blocker open). Speeds are converted from
+ * ticks/sec to RPM for the PIDF.
  */
-@TeleOp(name = "Blue TeleOp", group = "teleop")
-public class BlueShooterTeleOp extends LinearOpMode {
+@TeleOp(name = "TeleOp", group = "teleop")
+public class Teleop extends LinearOpMode {
 
     @Config("Shooter TeleOp")
     public static class G {
@@ -66,17 +67,19 @@ public class BlueShooterTeleOp extends LinearOpMode {
     private static final double RFLWR_UP_POS = 0.95;
     private static final double LFLWR_UP_POS = 0.015;
 
-    // Flywheel numbers copied from DecodePublicRelease (RobotConstants / Shooter / PIDController).
-    // TICKS_PER_REV converts this robot's ticks/sec into the RPM those numbers were tuned in.
+    // Hybrid shooter numbers (same values as ivyCommands / HybridShooterTuner).
+    // TICKS_PER_REV converts this robot's ticks/sec into RPM for the PIDF.
     private static final double TICKS_PER_REV = 28;
-    private static final double SHOOTER_P = 0.005;
+    private static final double SHOOTER_P = 0.006;
     private static final double SHOOTER_I = 0;
     private static final double SHOOTER_D = 0;
-    private static final double SHOOTER_F = 0.95;
+    private static final double SHOOTER_F = 1;
+    private static final double SHOOTER_MAX_RPM = 5200;
+    private static final double SHOOTER_TUNED_VOLTAGE = 13.0; // battery voltage the gains were tuned at
     private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
 
     // Starting flywheel target in ticks/sec (the autos still use BANG_TARGET_TPS from RobotConstants).
-    private static final double START_TARGET_TPS = 2400;
+    private static final double START_TARGET_TPS = 2150;
 
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;
@@ -107,22 +110,22 @@ public class BlueShooterTeleOp extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
-        fl = hardwareMap.get(DcMotor.class, FL_NAME);
-        fr = hardwareMap.get(DcMotor.class, FR_NAME);
-        bl = hardwareMap.get(DcMotor.class, BL_NAME);
-        br = hardwareMap.get(DcMotor.class, BR_NAME);
-        // Same directions as the repo's DrivetrainHardware: left FORWARD, right REVERSE
+        fl = hardwareMap.dcMotor.get(FL_NAME);
+        bl = hardwareMap.dcMotor.get(BL_NAME);
+        fr = hardwareMap.dcMotor.get(FR_NAME);
+        br = hardwareMap.dcMotor.get(BR_NAME);
+        // Directions kept as before: left FORWARD, right REVERSE
         fl.setDirection(DcMotorSimple.Direction.FORWARD);
         bl.setDirection(DcMotorSimple.Direction.FORWARD);
         fr.setDirection(DcMotorSimple.Direction.REVERSE);
         br.setDirection(DcMotorSimple.Direction.REVERSE);
+        // Brake when the sticks are released
         fl.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         fr.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         bl.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         br.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         shooter = hardwareMap.get(DcMotorEx.class, SHOOTER_NAME);
-        shooter.setDirection(DcMotorSimple.Direction.REVERSE); // same as the tuner
         // Same motor setup as DecodePublicRelease Shooter: power-driven, floats when off.
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -217,8 +220,10 @@ public class BlueShooterTeleOp extends LinearOpMode {
         // This ensures all the powers maintain the same ratio,
         // but only if at least one is out of the range [-1, 1]
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
-        double frontLeftPower = (y + x + rx) / denominator;
-        double backLeftPower = (y - x + rx) / denominator;
+        // Left side strafe sign flipped vs the example: the left front/back motors are swapped
+        // on this robot, so strafing was spinning the left wheels the wrong way.
+        double frontLeftPower = (y - x + rx) / denominator;
+        double backLeftPower = (y + x + rx) / denominator;
         double frontRightPower = (y - x - rx) / denominator;
         double backRightPower = (y + x - rx) / denominator;
 
@@ -256,9 +261,16 @@ public class BlueShooterTeleOp extends LinearOpMode {
      * The roller runs at ROLL_POWER from the first loop after Play, never during INIT.
      */
     private void updateTransfer() {
-        double power = gamepad2.a ? -Range.clip(G.transferPower, 0.0, 1.0)
-                : gamepad2.b ? Range.clip(G.transferPower, 0.0, 1.0)
-                : 0.0;
+        double power;
+        if (gamepad2.a) {
+            power = -1;
+        } else if (gamepad2.x) {
+            power = 0.5;
+        } else {
+            power = 0.0;
+        }
+
+
         transferL.setPower(power);
         transferR.setPower(power);
         roll.setPower(ROLL_POWER);
@@ -266,8 +278,10 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
     // -------------------------------------------------------------- flywheel
     /**
-     * PID with feedforward and voltage compensation, always (also while firing).
-     * Works in RPM, converted from this robot's ticks/sec.
+     * Hybrid, same as ivyCommands / HybridShooterTuner:
+     * not feeding -> PIDF (feedforward + P, voltage compensated), in RPM converted from ticks/sec;
+     * feeding (GP2 A held or blocker open) -> bang-bang: BANG_POWER while below target minus
+     * BANG_DEADBAND_TPS, off once there.
      */
     private void updateFlywheel() {
         double targetRPM = targetVelocity * 60.0 / TICKS_PER_REV;
@@ -278,8 +292,15 @@ public class BlueShooterTeleOp extends LinearOpMode {
             return;
         }
 
-        double pidOutput = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
-        setShooterPowerCached(pidOutput);
+        boolean feeding = gamepad2.a || blockerSequenceActive;
+
+        double power;
+        if (!feeding) {
+            power = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
+        } else {
+            power = shooter.getVelocity() < targetVelocity - BANG_DEADBAND_TPS ? BANG_POWER : 0;
+        }
+        setShooterPowerCached(power);
     }
 
     /** Only writes the motor when the power changed by more than the threshold. */
@@ -312,7 +333,7 @@ public class BlueShooterTeleOp extends LinearOpMode {
         if (blocker != null) blocker.setPosition(G.blockerClosedPos);
     }
 
-    /** Copy of DecodePublicRelease controlSystems/PIDController, unchanged. */
+    /** PIDController with the 5200 max RPM and 13V tuned voltage pulled out into constants. */
     private static class PIDController {
         private double kP, kI, kD, kF, integral, lastError, lastTime;
         private boolean isVelocity;
@@ -358,13 +379,13 @@ public class BlueShooterTeleOp extends LinearOpMode {
 
             double ff = 0;
             if (isVelocity) {
-                ff = kF * (target / 5200);
+                ff = kF * (target / SHOOTER_MAX_RPM);
             } else {
                 double ffScale = Math.min(absError / ffRampRange, 1.0);
                 ff = Math.signum(error) * kF * ffScale;
             }
 
-            double voltageComp = 12.0 / Math.max(voltage, 1.0);
+            double voltageComp = SHOOTER_TUNED_VOLTAGE / Math.max(voltage, 1.0);
             double output = (ff + (kP * error) + (kI * integral) + (kD * derivative)) * voltageComp;
 
             return Range.clip(output, -1, 1);

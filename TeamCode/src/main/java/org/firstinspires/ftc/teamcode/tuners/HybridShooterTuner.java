@@ -1,8 +1,7 @@
-
 package org.firstinspires.ftc.teamcode.tuners;
 
 import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
-import static org.firstinspires.ftc.teamcode.teleop.BlueShooterTeleOp.BLOCKER_NAME;
+import static org.firstinspires.ftc.teamcode.teleop.Teleop.BLOCKER_NAME;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -16,7 +15,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
-import org.firstinspires.ftc.teamcode.teleop.BlueShooterTeleOp;
+import org.firstinspires.ftc.teamcode.teleop.Teleop;
 
 @TeleOp(name = "Hybrid Shooter Tuner", group = "tuners")
 public class HybridShooterTuner extends LinearOpMode {
@@ -33,6 +32,7 @@ public class HybridShooterTuner extends LinearOpMode {
     private static final double BANG_VELOCITY = 1;
     private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
     private static final double TARGET_STEP_TPS = 25;
+    private static final double TRANSFER_RUN_POWER = 0.9;
 
     private static final String[] NAMES = {"kP", "kF", "deadband RPM"};
     private static final double[] STEPS = {0.0005, 0.05, 1.0};
@@ -41,7 +41,6 @@ public class HybridShooterTuner extends LinearOpMode {
     private boolean lastB = false;
 
     private DcMotorEx shooter;
-    private DcMotorEx notshooter;
     private DcMotor transferL, transferR;
     private VoltageSensor voltageSensor;
 
@@ -59,11 +58,10 @@ public class HybridShooterTuner extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         shooter = hardwareMap.get(DcMotorEx.class, "fly");
-        shooter.setDirection(DcMotorSimple.Direction.REVERSE);
+
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
-        notshooter = hardwareMap.get(DcMotorEx.class, "roll");
         transferL = hardwareMap.get(DcMotor.class, "lt");
         transferR = hardwareMap.get(DcMotor.class, "rt");
 
@@ -75,7 +73,7 @@ public class HybridShooterTuner extends LinearOpMode {
         transferR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         transferR.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        telemetry.addLine("dpad up/down = target, dpad left/right = pick value, bumpers = -/+, A = feed + relay, X = reverse, B = toggle shooter and roll.");
+        telemetry.addLine("dpad up/down = target, dpad left/right = pick value, bumpers = -/+, A = feed + relay, X = open blocker, B = toggle shooter and roll.");
         telemetry.update();
 
         waitForStart();
@@ -125,7 +123,6 @@ public class HybridShooterTuner extends LinearOpMode {
 
             double targetTps = shooterEnabled ? HybridTunerGains.targetTps : 0.0;
 
-            notshooter.setPower(shooterEnabled ? 0.4 : 0.0);
 
             boolean feeding = gamepad1.a;
             double targetRPM = targetTps * 60.0 / TICKS_PER_REV;
@@ -171,7 +168,7 @@ public class HybridShooterTuner extends LinearOpMode {
     }
 
     private void updateTransfer() {
-        double power = gamepad1.a ? TRANSFER_POWER : 0.0;
+        double power = gamepad1.a ? TRANSFER_RUN_POWER : 0.0;
         transferL.setPower(-power);
         transferR.setPower(-power);
     }
@@ -201,7 +198,8 @@ public class HybridShooterTuner extends LinearOpMode {
         telemetry.addData("kP", "%.4f", HybridTunerGains.kP);
         telemetry.addData("kF", "%.3f", HybridTunerGains.kF);
         telemetry.addData("deadband RPM", "%.1f", HybridTunerGains.deadbandRpm);
-        telemetry.addData("Transfer (lt/rt)", gamepad1.a ? "IN 1.0" : gamepad1.x ? "REV -1.0" : "0");
+        telemetry.addData("Transfer (lt/rt)", "%.2f", gamepad1.a ? -TRANSFER_RUN_POWER : 0.0);
+        telemetry.addData("Blocker", gamepad1.x ? "OPEN (0.75)" : "CLOSED (0.55)");
 
         if (HybridTunerGains.targetTps <= 0) {
             telemetry.addLine("targetTps is 0 - press dpad up or set it on the dashboard.");
@@ -230,7 +228,6 @@ public class HybridShooterTuner extends LinearOpMode {
             transferL.setPower(0);
             transferR.setPower(0);
         }
-        if (notshooter != null) notshooter.setPower(0);
     }
 
     private static class PIDController {

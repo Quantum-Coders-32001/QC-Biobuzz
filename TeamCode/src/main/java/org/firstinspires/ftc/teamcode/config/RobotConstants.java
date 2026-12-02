@@ -56,10 +56,10 @@ public final class RobotConstants {
     // PIDFController would command wildly out-of-range power (kF multiplies the setpoint there).
     // Tuned on the bench with tuners/PidfTuner (2026-11): kP 250, kI 0, kD 0, kF 12.1.
     // kI/kD stay 0 for a flywheel speed loop: an I term turns shot-load dips into windup.
-    public static final double LAUNCH_KP = 250.0;
+    public static final double LAUNCH_KP = 0.0011;
     public static final double LAUNCH_KI = 0.0;
     public static final double LAUNCH_KD = 0.0;
-    public static final double LAUNCH_KF = 12.1;
+    public static final double LAUNCH_KF = 1.4;
     public static final double LAUNCH_VEL_TOLERANCE_TPS = 50.0; // telemetry "at speed" only. TODO(tune)
     // Used whenever no distance is available. 0 = launchers stay off. TODO(measure)
     public static final double DEFAULT_LAUNCH_VEL_TPS = 0.0;
@@ -73,8 +73,8 @@ public final class RobotConstants {
     // compile and the auto and the match teleop keep one shared wheel speed (AGENTS.md §7 - two
     // configs for one mechanism is how the old repo's turret ended up fighting itself).
     // BANG_DEADBAND_TPS and BANG_POWER belonged to the relay and are unused by the PIDF loop.
-    public static final double BANG_TARGET_TPS = 1450.0; // TODO(tune): settled-on value, not measured
-    public static final double BANG_DEADBAND_TPS = 0.15;  // relay only, unused by PIDF
+    public static final double BANG_TARGET_TPS = 2050; // TODO(tune): settled-on value, not measured
+    public static final double BANG_DEADBAND_TPS = 50;  // relay only, unused by PIDF
     public static final double BANG_POWER = 1.0;          // relay only, unused by PIDF
 
     // An auto has no button to hold, so it waits for the wheel - but only this long. Without a cap, a

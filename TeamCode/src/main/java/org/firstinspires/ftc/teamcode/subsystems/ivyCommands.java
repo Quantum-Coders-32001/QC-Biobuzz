@@ -18,6 +18,8 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
@@ -30,6 +32,13 @@ import java.util.function.Supplier;
 
 public class ivyCommands {
 
+    // ---- Hybrid shooter control (same values/logic as HybridShooterTuner) ----
+    private static final double HYBRID_KP = 0.006;
+    private static final double HYBRID_KF = 1;
+    private static final double HYBRID_TICKS_PER_REV = 28;
+    private static final double HYBRID_MAX_RPM = 5200;
+    private static final double HYBRID_TUNED_VOLTAGE = 13.0; // battery voltage the gains were tuned at
+
     private final DcMotorEx shooter;
     private final DcMotor lefttransfer;
     private final DcMotor righttransfer;
@@ -37,6 +46,9 @@ public class ivyCommands {
     private final Servo gate;
     private final Servo rflwr;
     private final Servo lflwr;
+
+    private final VoltageSensor voltageSensor;
+    private final PIDController pid = new PIDController(HYBRID_KP, 0, 0, HYBRID_KF, true);
 
 
     // ---- HIVE tip detection (see isTipped): does the tag's FIELD position move? ----
@@ -51,6 +63,8 @@ public class ivyCommands {
         shooter = hw.get(DcMotorEx.class, SHOOTER_NAME);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
+        voltageSensor = hw.voltageSensor.iterator().next();
+
         lefttransfer = hw.get(DcMotor.class, TRANSFER_L_NAME);
         righttransfer = hw.get(DcMotor.class, TRANSFER_R_NAME);
         lefttransfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -59,11 +73,10 @@ public class ivyCommands {
         righttransfer.setDirection(DcMotorSimple.Direction.FORWARD);
         notshooter = hw.get(DcMotor.class, "roll");
 
-        // RUN_WITHOUT_ENCODER, because bang-bang runs here in software.
+        // RUN_WITHOUT_ENCODER, because PIDF + bang-bang run here in software.
         // Check getVelocity() reads POSITIVE when the wheel spins the shooting way, or the loop below
         // stays "below target" forever and the wheel just runs flat out.
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
         gate = hw.get(Servo.class, "block");
         rflwr = hw.get(Servo.class, "rflwr");
         lflwr = hw.get(Servo.class, "lflwr");
@@ -93,7 +106,15 @@ public class ivyCommands {
         resetTipDetection();
     }
 
-    // Bang-bang: full power while the wheel is below target, off once it's there.
+    // PIDF (tuner "PID" mode): used while spinning up / holding speed without feeding.
+    private double pidf(double velocityTps) {
+        double targetRPM = velocityTps * 60.0 / HYBRID_TICKS_PER_REV;
+        double currentRPM = shooter.getVelocity() * 60.0 / HYBRID_TICKS_PER_REV;
+        double voltage = voltageSensor.getVoltage();
+        return pid.update(targetRPM, currentRPM, voltage);
+    }
+
+    // Bang-bang (tuner "RELAY" mode): used while feeding. Full power while the wheel is below target, off once it's there.
     private double bangBang(double velocity) {
         return shooter.getVelocity() < velocity - BANG_DEADBAND_TPS ? BANG_POWER : 0;
     }
@@ -102,12 +123,12 @@ public class ivyCommands {
         return shooter.getVelocity() >= velocity - BANG_DEADBAND_TPS;
     }
 
-    /** Holds the wheel at speed with bang-bang. NEVER finishes - only use it inside race(). */
+    /** Holds the wheel at speed with PIDF. NEVER finishes - only use it inside race(). */
     public Command spinUp(double velocity, double power) {
-        return infinite(() -> shooter.setPower(bangBang(velocity)));
+        return infinite(() -> shooter.setPower(pidf(velocity)));
     }
 
-    /** One-arg form used by shoot(); the power parameter is unused (bang-bang uses BANG_POWER). */
+    /** One-arg form used by shoot(); the power parameter is unused (PIDF computes its own power). */
     public Command spinUp(double velocity) {
         return spinUp(velocity, BANG_POWER);
     }
@@ -119,17 +140,22 @@ public class ivyCommands {
         return spinUp(BANG_TARGET_TPS, BANG_POWER);
     }
 
+    /** Holds the wheel at speed with bang-bang while feeding. NEVER finishes - only use it inside race(). */
+    private Command holdBangBang(double velocity) {
+        return infinite(() -> shooter.setPower(bangBang(velocity)));
+    }
+
 
 
     public Command shoot(double velocity, double time, double power) {
         return sequential(
-                // 1. spin up until the wheel is really at speed, or give up after the timeout
+                // 1. spin up with PIDF until the wheel is really at speed, or give up after the timeout
                 race(spinUp(velocity),
                         waitUntil(() -> atSpeed(velocity)),
                         waitMs(BANG_SPINUP_TIMEOUT_MS)),
 
                 // 2. feed while bang-bang holds the wheel there
-                race(spinUp(velocity),
+                race(holdBangBang(velocity),
                         sequential(
                                 instant(() -> {
                                     notshooter.setPower(ROLL_POWER);
@@ -148,7 +174,7 @@ public class ivyCommands {
                                 })
                         )),
 
-                // 3. the race cancels spinUp mid-loop, which can leave the last power at 1.0.
+                // 3. the race cancels the hold loop mid-run, which can leave the last power at 1.0.
                 // Zero it so the wheel can't keep running full power after the shot.
                 instant(() -> shooter.setPower(0))
         );
@@ -199,7 +225,7 @@ public class ivyCommands {
 
     public Command dropFlower() {
         return instant(() -> {
-            rflwr.setPosition(0.05);
+            rflwr.setPosition(0.015);
             lflwr.setPosition(0.95);
         });
     }
@@ -207,7 +233,7 @@ public class ivyCommands {
     public Command pullUpFlower() {
         return instant(() -> {
             rflwr.setPosition(0.95);
-            lflwr.setPosition(0.05);
+            lflwr.setPosition(0);
         });
     }
 
@@ -369,5 +395,70 @@ public class ivyCommands {
 
     public void resetPosAndIMU() {
         resetPosAndIMU();
+    }
+
+    private static class PIDController {
+        private double kP, kI, kD, kF, integral, lastError, lastTime;
+        private boolean isVelocity;
+        private double deadband = 0.15;
+        private double ffRampRange = 5.0;
+
+        PIDController(double p, double i, double d, double f, boolean velocityMode) {
+            kP = p;
+            kI = i;
+            kD = d;
+            kF = f;
+            lastTime = System.nanoTime() / 1e9;
+            isVelocity = velocityMode;
+            reset();
+        }
+
+        double update(double target, double current, double voltage) {
+            double currentTime = System.nanoTime() / 1e9;
+            double dt = currentTime - lastTime;
+
+            if (dt <= 0) return 0;
+
+            lastTime = currentTime;
+
+            double error = target - current;
+            double absError = Math.abs(error);
+
+            if (!isVelocity && absError < deadband) {
+                integral = 0;
+                lastError = error;
+                return 0;
+            }
+
+            if (kI != 0) {
+                integral += error * dt;
+                integral = Range.clip(integral, -1, 1);
+            } else {
+                integral = 0;
+            }
+
+            double derivative = (error - lastError) / dt;
+            lastError = error;
+
+            double ff = 0;
+
+            if (isVelocity) {
+                ff = kF * (target / HYBRID_MAX_RPM);
+            } else {
+                double ffScale = Math.min(absError / ffRampRange, 1.0);
+                ff = Math.signum(error) * kF * ffScale;
+            }
+
+            double voltageComp = HYBRID_TUNED_VOLTAGE / Math.max(voltage, 1.0);
+            double output = (ff + (kP * error) + (kI * integral) + (kD * derivative)) * voltageComp;
+
+            return Range.clip(output, -1, 1);
+        }
+
+        void reset() {
+            lastTime = System.nanoTime() / 1e9;
+            integral = 0;
+            lastError = 0;
+        }
     }
 }
