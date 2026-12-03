@@ -156,8 +156,6 @@ public class ivyCommands {
                 race(holdBangBang(velocity),
                         sequential(
                                 instant(() -> {
-                                    telemetry.addData("SHOOT", "GATE OPENING");
-                                    telemetry.update();
 
                                     gate.setPosition(GATE_FIRE_POS);
 
