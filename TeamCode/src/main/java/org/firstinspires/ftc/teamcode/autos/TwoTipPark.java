@@ -59,11 +59,11 @@ public class TwoTipPark extends OpMode {
 
 
     private final Pose start = poseFactory.of(57.1508, 10.2003, 270);
-    private final Pose point1 = poseFactory.of(14.83, 46.16, 180);
+    private final Pose point1 = poseFactory.of(14.83, 48.16, 180);
     private final Pose point1Control1 = poseFactory.of(34.85, 52.44, 0);
     private final Pose point2 = poseFactory.of(61.2595, 124.8786, 90);
     private final Pose point2Control1 = poseFactory.of(11.386, 77.5861, 0);
-    private final Pose point3 = poseFactory.of(49, 127.67, 90);
+    private final Pose point3 = poseFactory.of(47.5, 127.67, 90);
     private final Pose point3Control1 = poseFactory.of(53.9184, 110.9817, 0);
     private final Pose point4 = poseFactory.of(58.0061, 128.4953, 90);
     private final Pose point4Control1 = poseFactory.of(53.5816, 111.3048, 0);
@@ -100,8 +100,8 @@ public class TwoTipPark extends OpMode {
     // Sets the flower down exactly like the teleop does (updateFlower, flowerDown branch).
     private Command setFlowerDown() {
         return instant(() -> {
-            lflwr.setPosition(0.04);
-            rflwr.setPosition(0.03);
+            lflwr.setPosition(0.035);
+            rflwr.setPosition(0.025);
         });
     }
 
@@ -141,6 +141,8 @@ public class TwoTipPark extends OpMode {
     public void loop() {
         follower.update();
         Scheduler.execute();
+
+
     }
 
 
@@ -151,29 +153,39 @@ public class TwoTipPark extends OpMode {
                 // Path 1: flower drops first (its own step, right before the path starts),
                 // then follow path 1 with intake and shooter at 2100
                 setFlowerDown(),
-                deadline(follow(follower, path1()),
-                        parallel(robot.intake(2000),
-                                robot.spinUp(2100))),
+                deadline(
+                        follow(follower, path1()),
+                        parallel(
+                                robot.intake(2000),
+                                robot.spinUp(2100))
+                ),
                 robot.pause(2000),
+                robot.intakeOff(),
 
-                // Path 2: shooter only, then shooting sequence
-                // flower goes up 1000 ms after path 2 starts
-                deadline(follow(follower, path2()),
-                        parallel(robot.spinUp(2150), setFlowerUp())),
+
+
+                deadline(
+                        follow(follower, path2()),
+                        parallel(
+                                robot.spinUp(2200),
+                                setFlowerUp())
+                ),
                 robot.shoot(2200, 1000, 1),
 
-                // Path 3: flower drops first (its own step, right before the path starts),
-                // then follow path 3 with intake and shooter at 2150
+
                 setFlowerDown(),
-                deadline(follow(follower, path3()),
-                        parallel(robot.intake(2000),
-                                robot.spinUp(2100), setFlowerUp())),
+                  parallel(
+                          follow(follower, path3()),
+                          robot.intake(3000),
+                          robot.spinUp(2100)),
                 robot.pause(1500),
 
-                // Path 4: undeploy flower, shooter stays at 2150, then shooting sequence
+        // Path 4: undeploy flower, shooter stays at 2150, then shooting sequence
                 // flower goes up 1000 ms after path 4 starts
-                deadline(follow(follower, path4()),
-                        parallel(robot.spinUp(2150))),
+                deadline(
+                        follow(follower, path4()),
+                        robot.spinUp(2150)
+                ),
                 robot.shoot(2200, 2000, 1),
 
                 // Path 5: nothing running

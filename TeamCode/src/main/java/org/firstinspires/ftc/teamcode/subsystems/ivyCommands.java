@@ -6,6 +6,7 @@ import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
 import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
 
 import com.pedropathing.ivy.Command;
@@ -36,13 +37,10 @@ public class ivyCommands {
     private static final double HYBRID_KP = 0.006;
     private static final double HYBRID_KF = 1;
     private static final double HYBRID_TICKS_PER_REV = 28;
-    private static final double HYBRID_MAX_RPM = 5200;
-    private static final double HYBRID_TUNED_VOLTAGE = 13.0; // battery voltage the gains were tuned at
 
     private final DcMotorEx shooter;
     private final DcMotor lefttransfer;
     private final DcMotor righttransfer;
-    private final DcMotor notshooter;
     private final Servo gate;
     private final Servo rflwr;
     private final Servo lflwr;
@@ -71,7 +69,6 @@ public class ivyCommands {
         righttransfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         lefttransfer.setDirection(DcMotorSimple.Direction.REVERSE);
         righttransfer.setDirection(DcMotorSimple.Direction.FORWARD);
-        notshooter = hw.get(DcMotor.class, "roll");
 
         // RUN_WITHOUT_ENCODER, because PIDF + bang-bang run here in software.
         // Check getVelocity() reads POSITIVE when the wheel spins the shooting way, or the loop below
@@ -148,6 +145,7 @@ public class ivyCommands {
 
 
     public Command shoot(double velocity, double time, double power) {
+
         return sequential(
                 // 1. spin up with PIDF until the wheel is really at speed, or give up after the timeout
                 race(spinUp(velocity),
@@ -158,8 +156,11 @@ public class ivyCommands {
                 race(holdBangBang(velocity),
                         sequential(
                                 instant(() -> {
+                                    telemetry.addData("SHOOT", "GATE OPENING");
+                                    telemetry.update();
+
                                     gate.setPosition(GATE_FIRE_POS);
-                                    notshooter.setPower(ROLL_POWER);
+
                                     lefttransfer.setPower(power);
                                     righttransfer.setPower(power);
                                 }),
@@ -384,7 +385,6 @@ public class ivyCommands {
                 instant(() -> {
                     lefttransfer.setPower(0);
                     righttransfer.setPower(0);
-                    notshooter.setPower(0);
                     shooter.setVelocity(0);
                 })
         );
@@ -400,7 +400,7 @@ public class ivyCommands {
         private double kP, kI, kD, kF, integral, lastError, lastTime;
         private boolean isVelocity;
         private double deadband = 0.15;
-        private double ffRampRange = 5.0;
+        private double ffRampRange = 5.0; // Angle range over which kF is linearly ramped
 
         PIDController(double p, double i, double d, double f, boolean velocityMode) {
             kP = p;
@@ -415,7 +415,6 @@ public class ivyCommands {
         double update(double target, double current, double voltage) {
             double currentTime = System.nanoTime() / 1e9;
             double dt = currentTime - lastTime;
-
             if (dt <= 0) return 0;
 
             lastTime = currentTime;
@@ -423,6 +422,7 @@ public class ivyCommands {
             double error = target - current;
             double absError = Math.abs(error);
 
+            // --- DEADBAND LOGIC ---
             if (!isVelocity && absError < deadband) {
                 integral = 0;
                 lastError = error;
@@ -440,15 +440,14 @@ public class ivyCommands {
             lastError = error;
 
             double ff = 0;
-
             if (isVelocity) {
-                ff = kF * (target / HYBRID_MAX_RPM);
+                ff = kF * (target / 5200);
             } else {
                 double ffScale = Math.min(absError / ffRampRange, 1.0);
                 ff = Math.signum(error) * kF * ffScale;
             }
 
-            double voltageComp = HYBRID_TUNED_VOLTAGE / Math.max(voltage, 1.0);
+            double voltageComp = 13.5 / Math.max(voltage, 1.0);
             double output = (ff + (kP * error) + (kI * integral) + (kD * derivative)) * voltageComp;
 
             return Range.clip(output, -1, 1);

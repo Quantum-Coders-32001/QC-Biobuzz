@@ -240,17 +240,13 @@ public class Teleop extends LinearOpMode {
      */
     private void updateBlocker() {
         boolean rb = gamepad2.right_bumper;
-        if (rb && !prevGp2RightBumper && !blockerSequenceActive) {
-            blockerSequenceActive = true;
-            blockerTimer.reset();
+        if (rb) {
+            blocker.setPosition(G.blockerOpenPos);
         }
-        prevGp2RightBumper = rb;
-
-        if (blockerSequenceActive && blockerTimer.seconds() >= G.blockerOpenSeconds) {
-            blockerSequenceActive = false;
+        else {
+            blocker.setPosition(G.blockerClosedPos);
         }
 
-        blocker.setPosition(blockerSequenceActive ? G.blockerOpenPos : G.blockerClosedPos);
     }
 
     // --------------------------------------------------------------- transfer
