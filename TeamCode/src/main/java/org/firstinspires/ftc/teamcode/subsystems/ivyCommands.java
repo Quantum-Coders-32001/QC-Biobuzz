@@ -80,7 +80,7 @@ public class ivyCommands {
         gate = hw.get(Servo.class, "block");
         rflwr = hw.get(Servo.class, "rflwr");
         lflwr = hw.get(Servo.class, "lflwr");
-        lflwr.setDirection(Servo.Direction.FORWARD);
+        rflwr.setDirection(Servo.Direction.REVERSE);
 
         // Optional: without a Limelight the auto still drives and shoots on time, it just cannot
         // tell you whether the HIVE tipped. Same policy as ROLL_NAME in the match teleop.
@@ -158,9 +158,8 @@ public class ivyCommands {
                 race(holdBangBang(velocity),
                         sequential(
                                 instant(() -> {
-                                    notshooter.setPower(ROLL_POWER);
                                     gate.setPosition(GATE_FIRE_POS);
-
+                                    notshooter.setPower(ROLL_POWER);
                                     lefttransfer.setPower(power);
                                     righttransfer.setPower(power);
                                 }),

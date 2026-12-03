@@ -62,10 +62,10 @@ public class Teleop extends LinearOpMode {
     // Flower servos (same names and positions as ivyCommands dropFlower / pullUpFlower)
     private static final String RFLWR_NAME = "rflwr";
     private static final String LFLWR_NAME = "lflwr";
-    private static final double RFLWR_DROP_POS = 0.015;
-    private static final double LFLWR_DROP_POS = 0.95;
-    private static final double RFLWR_UP_POS = 0.95;
-    private static final double LFLWR_UP_POS = 0.015;
+    private static final double RFLWR_DROP_POS = 0.03;
+    private static final double LFLWR_DROP_POS = 0.04;
+    private static final double RFLWR_UP_POS = 0.9;
+    private static final double LFLWR_UP_POS = 0.9;
 
     // Hybrid shooter numbers (same values as ivyCommands / HybridShooterTuner).
     // TICKS_PER_REV converts this robot's ticks/sec into RPM for the PIDF.
@@ -146,7 +146,7 @@ public class Teleop extends LinearOpMode {
 
         rflwr = hardwareMap.get(Servo.class, RFLWR_NAME);
         lflwr = hardwareMap.get(Servo.class, LFLWR_NAME);
-        lflwr.setDirection(Servo.Direction.FORWARD);
+        rflwr.setDirection(Servo.Direction.REVERSE);
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
 
