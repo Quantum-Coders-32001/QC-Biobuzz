@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -14,6 +15,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
+
+import java.util.List;
 
 /**
  * Shooter teleop (two gamepads).
@@ -153,8 +156,13 @@ public class Teleop extends LinearOpMode {
         telemetry.addLine("GP1: sticks = drive, A = flower drop/pull up. "
                 + "GP2: dpad up/down = velocity +/-25, A = feed, B = reverse, RB = launch.");
         telemetry.update();
+        List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
 
+        for (LynxModule hub : allHubs) {
+            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        }
         waitForStart();
+
         if (isStopRequested()) {
             stopAll();
             return;
@@ -314,7 +322,6 @@ public class Teleop extends LinearOpMode {
         telemetry.addData("target velocity", "%.0f", targetVelocity);
         telemetry.addData("vel", v);
         telemetry.addData("err", targetVelocity - v);
-        telemetry.addData("voltage", "%.2f", voltageSensor.getVoltage());
         telemetry.addData("blocker active", blockerSequenceActive);
         telemetry.addData("blocker time left", "%.1f",
                 blockerSequenceActive ? Math.max(0, G.blockerOpenSeconds - blockerTimer.seconds()) : 0.0);
