@@ -36,6 +36,7 @@ import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.pedropathing.paths.Path;
 
@@ -47,6 +48,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ivyCommands;
 import org.firstinspires.ftc.teamcode.subsystems.ivyCommands.*;
 
 @Autonomous
+@Disabled
 public class misery extends OpMode {
 
     private Follower follower; // Add this

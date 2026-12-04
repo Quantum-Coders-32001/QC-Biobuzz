@@ -45,7 +45,7 @@ public class Teleop extends LinearOpMode {
         public static double transferPower = 1.0;        // lt + rt while GP2 A (feed) or B (reverse) is held
 
         // Dpad velocity adjustment step
-        public static double velocityStepTps = 25;
+        public static double velocityStepTps = 20;
 
         // Blocker gate
         public static double blockerClosedPos = 0.55;
@@ -82,7 +82,7 @@ public class Teleop extends LinearOpMode {
     private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
 
     // Starting flywheel target in ticks/sec (the autos still use BANG_TARGET_TPS from RobotConstants).
-    private static final double START_TARGET_TPS = 2150;
+    private static final double START_TARGET_TPS = 2195;
 
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;

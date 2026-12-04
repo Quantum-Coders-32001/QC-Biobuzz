@@ -93,7 +93,7 @@ public class TwoTipPark extends OpMode {
     private final Pose point2Control1 = poseFactory.of(11.386, 77.5861, 0);
     private final Pose point3 = poseFactory.of(48, 127, 90);
     private final Pose point3Control1 = poseFactory.of(53.9184, 110.9817, 0);
-    private final Pose point4 = poseFactory.of(58.0061, 128, 90);
+    private final Pose point4 = poseFactory.of(61.0061, 131, 90);
     private final Pose point4Control1 = poseFactory.of(53.5816, 111.3048, 0);
     private final Pose point5 = poseFactory.of(13.8801, 97.4654, 35.1152);
 
