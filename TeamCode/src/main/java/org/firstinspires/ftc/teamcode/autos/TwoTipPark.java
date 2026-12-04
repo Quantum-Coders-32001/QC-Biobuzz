@@ -95,8 +95,14 @@ public class TwoTipPark extends OpMode {
     private final Pose point3Control1 = poseFactory.of(53.9184, 110.9817, 0);
     private final Pose point4 = poseFactory.of(61.0061, 131, 90);
     private final Pose point4Control1 = poseFactory.of(53.5816, 111.3048, 0);
-    private final Pose point5 = poseFactory.of(13.8801, 97.4654, 35.1152);
-
+    private final Pose point5 = poseFactory.of(6.4389, 9.8074, 270);
+    private final Pose point5Control1 = poseFactory.of(0, 82.5565, 0);
+    private final Pose point5Control2 = poseFactory.of(43.9332, 10.8226, 0);
+    private final Pose point6Start = poseFactory.of(6.4389, 9.8074, 270);
+    private final Pose point6 = poseFactory.of(60.9813, 131.019, 90);
+    private final Pose point6Control1 = poseFactory.of(44.272, 10.2978, 0);
+    private final Pose point6Control2 = poseFactory.of(0, 82.1513, 0);
+    private final Pose point7 = poseFactory.of(15.9109, 97.7682, 36.4181);
     public Path path1() { return Paths.curve(start, point1Control1, point1).linear(start, point1); }
     public Path path2() { return Paths.curve(point1, point2Control1, point2).linear(point1, point2); }
     public Path path3() { return Paths.curve(point2, point3Control1, point3).linear(point2, point3); }
