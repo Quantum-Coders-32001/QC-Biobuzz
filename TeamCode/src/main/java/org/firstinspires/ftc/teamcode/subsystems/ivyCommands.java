@@ -144,37 +144,65 @@ public class ivyCommands {
 
 
 
+    // ---- single funnel for the transfer motors ----
+    // Every command writes the transfer through setTransfer(), which remembers the value and who
+    // wrote it. Call applyTransfer() once per loop (after Scheduler.execute()) so the motors
+    // always end the cycle at the last commanded value.
+    private volatile double transferCmd = 0;
+    private volatile String transferWriter = "init";
+
+    private void setTransfer(double p, String who) {
+        transferCmd = p;
+        transferWriter = who;
+        lefttransfer.setPower(p);
+        righttransfer.setPower(p);
+    }
+
+    public void applyTransfer() {
+        lefttransfer.setPower(transferCmd);
+        righttransfer.setPower(transferCmd);
+    }
+
+    public double transferCmd()     { return transferCmd; }
+    public String transferWriter()  { return transferWriter; }
+
+    // ---- debug readouts (show these in telemetry) ----
+    private volatile String shootStatus = "idle";
+    public String shootStatus() { return shootStatus; }
+    public double gatePos()     { return gate.getPosition(); }
+    public double ltPower()     { return lefttransfer.getPower(); }
+    public double rtPower()     { return righttransfer.getPower(); }
+    public double shooterVel()  { return shooter.getVelocity(); }
+
     public Command shoot(double velocity, double time, double power) {
 
         return sequential(
                 // 1. spin up with PIDF until the wheel is really at speed, or give up after the timeout
+                instant(() -> shootStatus = "SPINUP"),
                 race(spinUp(velocity),
                         waitUntil(() -> atSpeed(velocity)),
                         waitMs(BANG_SPINUP_TIMEOUT_MS)),
 
-                // 2. feed while bang-bang holds the wheel there
-                race(holdBangBang(velocity),
-                        sequential(
-                                instant(() -> {
+                // 2. feed. Gate, transfer AND shooter are all re-applied EVERY loop by one
+                // loop command, and a plain timer ends it. No nested sequence inside the race, and
+                // nothing is set only once, so only another command writing the same hardware
+                // can override it (the status/power readouts will show if that happens).
+                instant(() -> shootStatus = "FEED"),
+                race(infinite(() -> {
+                            gate.setPosition(GATE_FIRE_POS);
+                            setTransfer(power, "shoot-feed");
+                            shooter.setPower(bangBang(velocity));
+                        }),
+                        waitMs(time)),
 
-                                    gate.setPosition(GATE_FIRE_POS);
-
-                                    lefttransfer.setPower(power);
-                                    righttransfer.setPower(power);
-                                }),
-
-                                waitMs(time),
-
-                                instant(() -> {
-                                    gate.setPosition(GATE_REST_POS);
-                                    lefttransfer.setPower(0);
-                                    righttransfer.setPower(0);
-                                })
-                        )),
-
-                // 3. the race cancels the hold loop mid-run, which can leave the last power at 1.0.
-                // Zero it so the wheel can't keep running full power after the shot.
-                instant(() -> shooter.setPower(0))
+                // 3. close the gate, stop the transfer, and zero the wheel (the race cancels the
+                // loop mid-run, which can leave the last shooter power at 1.0).
+                instant(() -> {
+                    gate.setPosition(GATE_REST_POS);
+                    setTransfer(0, "shoot-end");
+                    shooter.setPower(0);
+                    shootStatus = "DONE";
+                })
         );
     }
 
@@ -198,25 +226,29 @@ public class ivyCommands {
         return intake(1000);
     }
 
+    /** Turns the transfer on and leaves it on (no timer). Pair with intakeOff(). */
+    public Command intakeOn() {
+        return instant(() -> {
+            setTransfer(1, "intakeOn");
+        });
+    }
+
     public Command intakeOff() {
         return instant(() -> {
-            lefttransfer.setPower(0);
-            righttransfer.setPower(0);
+            setTransfer(0, "intakeOff");
         });
     }
 
     public Command intake(double time) {
         return sequential(
                 instant(() -> {
-                    lefttransfer.setPower(1);
-                    righttransfer.setPower(1);
+                    setTransfer(1, "intake-start");
                 }),
 
                 waitMs(time),
 
                 instant(() -> {
-                    lefttransfer.setPower(0);
-                    righttransfer.setPower(0);
+                    setTransfer(0, "intake-end");
                 })
         );
     }
@@ -381,8 +413,7 @@ public class ivyCommands {
     public Command off() {
         return sequential(
                 instant(() -> {
-                    lefttransfer.setPower(0);
-                    righttransfer.setPower(0);
+                    setTransfer(0, "off");
                     shooter.setVelocity(0);
                 })
         );
