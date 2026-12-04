@@ -25,6 +25,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.pedropathing.paths.Path;
@@ -38,7 +39,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ivyCommands.*;
 
 import java.util.List;
 
-@Autonomous
+@Disabled
 public class TwoTipAuto extends OpMode {
 
 
