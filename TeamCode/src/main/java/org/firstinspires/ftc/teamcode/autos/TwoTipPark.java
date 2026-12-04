@@ -42,7 +42,7 @@ public class TwoTipPark extends OpMode {
     private static final double PATH3_END_WAIT_MS = 1500;   // pause after path 3
     private static final double FLOWER_UP_DELAY_MS = 1000;  // flower goes up this long after path 2 / 4 starts
 
-    private static final double SHOT1_VEL = 2170, SHOT2_VEL = 2250, SHOT3_VEL = 2250;
+    private static final double SHOT1_VEL = 2170, SHOT2_VEL = 2170, SHOT3_VEL = 2170;
     private static final double GATE_OPEN_MS = 1000;        // how long the gate stays open per shot
     private static final double TRANSFER_POWER = 1.0;       // always on
 
@@ -91,9 +91,9 @@ public class TwoTipPark extends OpMode {
     private final Pose point1Control1 = poseFactory.of(34.85, 52.44, 0);
     private final Pose point2 = poseFactory.of(61.2595, 131, 90);
     private final Pose point2Control1 = poseFactory.of(11.386, 77.5861, 0);
-    private final Pose point3 = poseFactory.of(47, 132, 90);
+    private final Pose point3 = poseFactory.of(48, 127, 90);
     private final Pose point3Control1 = poseFactory.of(53.9184, 110.9817, 0);
-    private final Pose point4 = poseFactory.of(58.0061, 133, 90);
+    private final Pose point4 = poseFactory.of(58.0061, 128, 90);
     private final Pose point4Control1 = poseFactory.of(53.5816, 111.3048, 0);
     private final Pose point5 = poseFactory.of(13.8801, 97.4654, 35.1152);
 
