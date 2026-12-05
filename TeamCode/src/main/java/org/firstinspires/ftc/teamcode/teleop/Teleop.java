@@ -45,7 +45,7 @@ public class Teleop extends LinearOpMode {
         public static double transferPower = 1.0;        // lt + rt while GP2 A (feed) or B (reverse) is held
 
         // Dpad velocity adjustment step
-        public static double velocityStepTps = 20;
+        public static double velocityStepTps = 15;
 
         // Blocker gate
         public static double blockerClosedPos = 0.55;
@@ -82,11 +82,10 @@ public class Teleop extends LinearOpMode {
     private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
 
     // Starting flywheel target in ticks/sec (the autos still use BANG_TARGET_TPS from RobotConstants).
-    private static final double START_TARGET_TPS = 2195;
+    private static final double START_TARGET_TPS = 2155;
 
     private DcMotor fl, fr, bl, br;
     private DcMotorEx shooter;
-    private DcMotor roll;
     private DcMotor transferL, transferR;
     private Servo blocker;
     private Servo rflwr, lflwr;
@@ -94,6 +93,16 @@ public class Teleop extends LinearOpMode {
 
     private PIDController shooterPid;
     private double lastShooterPower = Double.NaN;
+
+    // Shooter velocity read once per loop (ticks/sec)
+    private double shooterVelTps = 0;
+
+    // Battery voltage is read from the hub only every 500 ms (not covered by bulk caching)
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double cachedVoltage = 13.0;
+
+    // Telemetry is only sent every 100 ms so it doesn't slow the loop
+    private final ElapsedTime telemetryTimer = new ElapsedTime();
 
     // Adjustable target velocity (ticks/sec), starts at 2400
     private double targetVelocity = START_TARGET_TPS;
@@ -134,7 +143,6 @@ public class Teleop extends LinearOpMode {
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooterPid = new PIDController(SHOOTER_P, SHOOTER_I, SHOOTER_D, SHOOTER_F, true);
 
-        roll = hardwareMap.get(DcMotor.class, ROLL_NAME);
         transferL = hardwareMap.get(DcMotor.class, TRANSFER_L_NAME);
         transferR = hardwareMap.get(DcMotor.class, TRANSFER_R_NAME);
         transferL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -152,6 +160,7 @@ public class Teleop extends LinearOpMode {
         rflwr.setDirection(Servo.Direction.REVERSE);
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
+        cachedVoltage = voltageSensor.getVoltage();
 
         telemetry.addLine("GP1: sticks = drive, A = flower drop/pull up. "
                 + "GP2: dpad up/down = velocity +/-25, A = feed, B = reverse, RB = launch.");
@@ -168,6 +177,9 @@ public class Teleop extends LinearOpMode {
             return;
         }
 
+        voltageTimer.reset();
+        telemetryTimer.reset();
+
         while (!isStopRequested()) {
             updateTargetVelocity();
             updateBlocker();
@@ -177,7 +189,6 @@ public class Teleop extends LinearOpMode {
             updateFlywheel();
 
             pushTelemetry();
-            sleep(20);
         }
         stopAll();
     }
@@ -220,7 +231,7 @@ public class Teleop extends LinearOpMode {
     // ------------------------------------------------------------------ drive
     /** Robot-centric mecanum. */
     private void updateDrive() {
-        double y = -gamepad1.left_stick_y; // Remember, Y stick value is reversed
+        double y = -gamepad1.left_stick_y * 1.2; // Remember, Y stick value is reversed; counteract imperfect forward motion
         double x = gamepad1.left_stick_x * 1.1; // Counteract imperfect strafing
         double rx = gamepad1.right_stick_x;
 
@@ -277,7 +288,6 @@ public class Teleop extends LinearOpMode {
 
         transferL.setPower(power);
         transferR.setPower(power);
-        roll.setPower(ROLL_POWER);
     }
 
     // -------------------------------------------------------------- flywheel
@@ -288,8 +298,15 @@ public class Teleop extends LinearOpMode {
      * BANG_DEADBAND_TPS, off once there.
      */
     private void updateFlywheel() {
+        shooterVelTps = shooter.getVelocity();
+
+        if (voltageTimer.milliseconds() > 500) {
+            cachedVoltage = voltageSensor.getVoltage();
+            voltageTimer.reset();
+        }
+
         double targetRPM = targetVelocity * 60.0 / TICKS_PER_REV;
-        double currentRPM = shooter.getVelocity() * 60.0 / TICKS_PER_REV;
+        double currentRPM = shooterVelTps * 60.0 / TICKS_PER_REV;
 
         if (targetRPM <= 0) {
             setShooterPowerCached(0);
@@ -300,9 +317,9 @@ public class Teleop extends LinearOpMode {
 
         double power;
         if (!feeding) {
-            power = shooterPid.update(targetRPM, currentRPM, voltageSensor.getVoltage());
+            power = shooterPid.update(targetRPM, currentRPM, cachedVoltage);
         } else {
-            power = shooter.getVelocity() < targetVelocity - BANG_DEADBAND_TPS ? BANG_POWER : 0;
+            power = shooterVelTps < targetVelocity - BANG_DEADBAND_TPS ? BANG_POWER : 0;
         }
         setShooterPowerCached(power);
     }
@@ -318,7 +335,10 @@ public class Teleop extends LinearOpMode {
 
     // ---------------------------------------------------------------- helpers
     private void pushTelemetry() {
-        double v = shooter.getVelocity();
+        if (telemetryTimer.milliseconds() < 100) return;
+        telemetryTimer.reset();
+
+        double v = shooterVelTps;
         telemetry.addData("target velocity", "%.0f", targetVelocity);
         telemetry.addData("vel", v);
         telemetry.addData("err", targetVelocity - v);
@@ -332,7 +352,6 @@ public class Teleop extends LinearOpMode {
         if (fl != null) { fl.setPower(0); fr.setPower(0); bl.setPower(0); br.setPower(0); }
         if (shooter != null) shooter.setPower(0);
         if (transferL != null) { transferL.setPower(0); transferR.setPower(0); }
-        if (roll != null) roll.setPower(0);
         if (blocker != null) blocker.setPosition(G.blockerClosedPos);
     }
 

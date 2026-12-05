@@ -27,7 +27,7 @@ import java.util.List;
  * Firing = open the gate while the shooter is at speed; closing the gate stops the shot.
  */
 @Autonomous
-public class TwoTipPark extends OpMode {
+public class TwoTip extends OpMode {
 
 
     // ---------------------------------------------------------------- tuning
@@ -36,13 +36,14 @@ public class TwoTipPark extends OpMode {
     private static final double PATH2_TIMEOUT_MS = 6000;
     private static final double PATH3_TIMEOUT_MS = 4000;
     private static final double PATH4_TIMEOUT_MS = 3000;
-    private static final double PATH5_TIMEOUT_MS = 4000;
+    private static final double PATH5_TIMEOUT_MS = 3500;
 
     private static final double PATH1_END_WAIT_MS = 2000;   // pause after path 1 (intake keeps picking up)
     private static final double PATH3_END_WAIT_MS = 1500;   // pause after path 3
+    private static final double PATH5_END_WAIT_MS = 2500;   // pause after path 5
     private static final double FLOWER_UP_DELAY_MS = 1000;  // flower goes up this long after path 2 / 4 starts
 
-    private static final double SHOT1_VEL = 2170, SHOT2_VEL = 2170, SHOT3_VEL = 2170;
+    private static final double SHOT1_VEL = 2170, SHOT2_VEL = 2170, SHOT3_VEL = 2220;
     private static final double GATE_OPEN_MS = 1000;        // how long the gate stays open per shot
     private static final double TRANSFER_POWER = 1.0;       // always on
 
@@ -74,7 +75,10 @@ public class TwoTipPark extends OpMode {
         P2_DRIVE, SHOT2,
         P3_DRIVE, P3_WAIT,
         P4_DRIVE, SHOT3,
-        P5_DRIVE,
+        P5_DRIVE, P5_WAIT,
+        P6_DRIVE,
+        SHOT4,
+        P7_DRIVE,
         DONE
     }
 
@@ -87,27 +91,37 @@ public class TwoTipPark extends OpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(57.1508, 10.2003, 270);
-    private final Pose point1 = poseFactory.of(15.43, 47.16, 180);
+    private final Pose point1 = poseFactory.of(14, 47.16, 180);
     private final Pose point1Control1 = poseFactory.of(34.85, 52.44, 0);
     private final Pose point2 = poseFactory.of(61.2595, 131, 90);
     private final Pose point2Control1 = poseFactory.of(11.386, 77.5861, 0);
-    private final Pose point3 = poseFactory.of(48, 127, 90);
+    private final Pose point3 = poseFactory.of(47, 128, 90);
     private final Pose point3Control1 = poseFactory.of(53.9184, 110.9817, 0);
     private final Pose point4 = poseFactory.of(61.0061, 131, 90);
     private final Pose point4Control1 = poseFactory.of(53.5816, 111.3048, 0);
     private final Pose point5 = poseFactory.of(6.4389, 9.8074, 270);
     private final Pose point5Control1 = poseFactory.of(0, 82.5565, 0);
-    private final Pose point5Control2 = poseFactory.of(43.9332, 10.8226, 0);
+    private final Pose point5Control2 = poseFactory.of(32.14, 21.4, 0);
     private final Pose point6Start = poseFactory.of(6.4389, 9.8074, 270);
-    private final Pose point6 = poseFactory.of(60.9813, 131.019, 90);
-    private final Pose point6Control1 = poseFactory.of(44.272, 10.2978, 0);
+    private final Pose point6 = poseFactory.of(57.9813, 131.019, 90);
+    private final Pose point6Control1 = poseFactory.of(32.14, 21.4, 0);
     private final Pose point6Control2 = poseFactory.of(0, 82.1513, 0);
     private final Pose point7 = poseFactory.of(15.9109, 97.7682, 36.4181);
     public Path path1() { return Paths.curve(start, point1Control1, point1).linear(start, point1); }
     public Path path2() { return Paths.curve(point1, point2Control1, point2).linear(point1, point2); }
     public Path path3() { return Paths.curve(point2, point3Control1, point3).linear(point2, point3); }
     public Path path4() { return Paths.curve(point3, point4Control1, point4).linear(point3, point4); }
-    public Path path5() { return Paths.line(point4, point5).reverseTangent(); }
+    public Path path5() {
+        return Paths.curve(point4, point5Control1, point5Control2, point5).linear(point4, point5);
+    }
+
+    public Path path6() {
+        return Paths.curve(point6Start, point6Control1, point6Control2, point6).linear(point6Start, point6);
+    }
+
+    public Path path7() {
+        return Paths.line(point6, point7).reverseTangent();
+    }
 
     // ================================================================ lifecycle
 
@@ -205,14 +219,30 @@ public class TwoTipPark extends OpMode {
                 if (runShot(SHOT3_VEL)) goTo(State.P5_DRIVE);
                 break;
 
-            // ---------------- path 5: park
+            // ---------------- path 5, then a 2 s pause at its end
             case P5_DRIVE:
+                if (driveDone(PATH5_TIMEOUT_MS)) goTo(State.P5_WAIT);
+                break;
+
+            case P5_WAIT:
+                if (stateTimer.milliseconds() >= PATH5_END_WAIT_MS) goTo(State.P6_DRIVE);
+                break;
+
+            // ---------------- path 6, then a shot, then path 7
+            case P6_DRIVE:
+                if (driveDone(PATH5_TIMEOUT_MS)) goTo(State.SHOT4);
+                break;
+
+            case SHOT4:
+                if (runShot(SHOT3_VEL)) goTo(State.P7_DRIVE);
+                break;
+
+            case P7_DRIVE:
                 if (driveDone(PATH5_TIMEOUT_MS)) goTo(State.DONE);
                 break;
 
             case DONE:
                 shooter.setPower(0);
-                requestOpModeStop();
                 break;
         }
 
@@ -264,12 +294,19 @@ public class TwoTipPark extends OpMode {
                 break;
 
             case P5_DRIVE:
-                shooter.setPower(0);
                 follower.follow(path5());
                 break;
 
+            case P6_DRIVE:
+                follower.follow(path6());
+                break;
+
+            case P7_DRIVE:
+                follower.follow(path7());
+                break;
+
             default:
-                break; // shot states are handled by runShot()
+                break; // shot / wait states need no one-time setup
 
         }
     }
