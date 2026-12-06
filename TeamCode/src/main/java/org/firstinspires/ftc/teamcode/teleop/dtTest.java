@@ -1,11 +1,13 @@
 package org.firstinspires.ftc.teamcode.teleop;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 /** Simple robot-centric mecanum drive. Left stick = drive and strafe, right stick X = turn. */
+@Disabled
 @TeleOp(name = "Mecanum TeleOp", group = "teleop")
 public class dtTest extends LinearOpMode {
     @Override

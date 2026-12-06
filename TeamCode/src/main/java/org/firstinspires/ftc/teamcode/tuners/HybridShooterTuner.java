@@ -6,6 +6,7 @@ import static org.firstinspires.ftc.teamcode.teleop.Teleop.BLOCKER_NAME;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -16,7 +17,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.teleop.Teleop;
-
+@Disabled
 @TeleOp(name = "Hybrid Shooter Tuner", group = "tuners")
 public class HybridShooterTuner extends LinearOpMode {
 

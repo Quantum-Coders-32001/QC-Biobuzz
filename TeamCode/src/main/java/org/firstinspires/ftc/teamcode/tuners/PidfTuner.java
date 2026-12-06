@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -40,6 +41,7 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
  *
  * <p>UNVERIFIED: no robot yet (AGENTS.md section 0.8). This is a bench tool - strap the flywheels.
  */
+@Disabled
 @TeleOp(name = "PIDF Tuner", group = "tuners")
 public class PidfTuner extends LinearOpMode {
 
