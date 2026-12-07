@@ -16,6 +16,8 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+import org.firstinspires.ftc.teamcode.subsystems.looptimes;
+
 import java.util.List;
 
 /**
@@ -37,8 +39,9 @@ import java.util.List;
  * once there) while feeding (GP2 A held or the blocker open). Speeds are converted from
  * ticks/sec to RPM for the PIDF.
  */
-@TeleOp(name = "TeleOp", group = "teleop")
+@TeleOp(name = "bum Teleop", group = "teleop")
 public class Teleop extends LinearOpMode {
+    private looptimes loopTimer;
 
     @Config("Shooter TeleOp")
     public static class G {
@@ -121,7 +124,7 @@ public class Teleop extends LinearOpMode {
     @Override
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-
+        loopTimer = new looptimes(telemetry);
         fl = hardwareMap.dcMotor.get(FL_NAME);
         bl = hardwareMap.dcMotor.get(BL_NAME);
         fr = hardwareMap.dcMotor.get(FR_NAME);
@@ -181,6 +184,7 @@ public class Teleop extends LinearOpMode {
         telemetryTimer.reset();
 
         while (!isStopRequested()) {
+            loopTimer.update();
             updateTargetVelocity();
             updateBlocker();
             updateFlower();
@@ -337,14 +341,10 @@ public class Teleop extends LinearOpMode {
     private void pushTelemetry() {
         if (telemetryTimer.milliseconds() < 100) return;
         telemetryTimer.reset();
-
         double v = shooterVelTps;
         telemetry.addData("target velocity", "%.0f", targetVelocity);
         telemetry.addData("vel", v);
-        telemetry.addData("err", targetVelocity - v);
-        telemetry.addData("blocker active", blockerSequenceActive);
-        telemetry.addData("blocker time left", "%.1f",
-                blockerSequenceActive ? Math.max(0, G.blockerOpenSeconds - blockerTimer.seconds()) : 0.0);
+        loopTimer.show(telemetry);
         telemetry.update();
     }
 
