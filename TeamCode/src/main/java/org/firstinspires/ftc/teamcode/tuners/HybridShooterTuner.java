@@ -1,11 +1,8 @@
 package org.firstinspires.ftc.teamcode.tuners;
 
 import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
-import static org.firstinspires.ftc.teamcode.teleop.Teleop.BLOCKER_NAME;
 
-import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -54,9 +51,7 @@ public class HybridShooterTuner extends LinearOpMode {
 
     @Override
     public void runOpMode() {
-        blocker = hardwareMap.get(Servo.class, BLOCKER_NAME);
-
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        blocker = hardwareMap.get(Servo.class, "block");
 
         shooter = hardwareMap.get(DcMotorEx.class, "fly");
 

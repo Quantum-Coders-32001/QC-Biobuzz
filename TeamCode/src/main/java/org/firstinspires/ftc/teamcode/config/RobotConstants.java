@@ -35,33 +35,22 @@ public final class RobotConstants {
     // Commanded after Play, never at INIT (nothing may move between INIT and Play, G304.H/G403).
     // Optional in the teleop: if the name is not in the Driver Station config the robot still
     // drives and telemetry says "NOT IN CONFIG" instead of the OpMode dying at INIT.
-    public static final String ROLL_NAME = "roll";
-    public static final double ROLL_POWER = 0.4;
+
 
     // ===================== FLOWER INTAKE (two servos, may not be fitted) =====================
     public static final String FLOWER_L_NAME = "flwrl";
     public static final String FLOWER_R_NAME = "flwrr"; // reversed in code
     public static final double FLOWER_DEPLOY_POS = 1.0;
-    public static final double FLOWER_STOW_POS = Double.NaN; // TODO(measure): second toggle position
+    public static final double FLOWER_STOW_POS = Double.NaN;
 
-    // ===================== LAUNCHER (ONE flywheel motor, hub velocity PIDF, ticks/sec) =====================
-    // One motor: the Driver Station config has "shooter" (see ivyCommands.java), not a left/right
-    // pair. TODO(verify): motor direction.
+
     public static final String SHOOTER_NAME = "fly";
-    // These are the MOTOR CONTROLLER's own velocity PIDF gains (hub units), applied with
-    //     motor.setMode(RUN_USING_ENCODER);
-    //     motor.setPIDFCoefficients(RUN_USING_ENCODER, new PIDFCoefficients(KP, KI, KD, KF));
-    //     motor.setVelocity(targetTps);
-    // They are NOT SolversLib PIDFController gains: feeding these numbers to a SolversLib
-    // PIDFController would command wildly out-of-range power (kF multiplies the setpoint there).
-    // Tuned on the bench with tuners/PidfTuner (2026-11): kP 250, kI 0, kD 0, kF 12.1.
-    // kI/kD stay 0 for a flywheel speed loop: an I term turns shot-load dips into windup.
+
     public static final double LAUNCH_KP = 0.0011;
     public static final double LAUNCH_KI = 0.0;
     public static final double LAUNCH_KD = 0.0;
     public static final double LAUNCH_KF = 1.4;
-    public static final double LAUNCH_VEL_TOLERANCE_TPS = 50.0; // telemetry "at speed" only. TODO(tune)
-    // Used whenever no distance is available. 0 = launchers stay off. TODO(measure)
+    public static final double LAUNCH_VEL_TOLERANCE_TPS = 50.0;
     public static final double DEFAULT_LAUNCH_VEL_TPS = 0.0;
 
     // ===================== FLYWHEEL VELOCITY HOLD (hub PIDF, used by the Ivy autos) =====================

@@ -1,0 +1,50 @@
+package org.firstinspires.ftc.teamcode.tuners;
+
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
+
+import org.firstinspires.ftc.teamcode.subsystems.Turret;
+import org.firstinspires.ftc.teamcode.subsystems.TurretConfig;
+
+@Config
+@TeleOp
+public class TurretTuner extends OpMode {
+
+    public static double trgt1 = 45;
+    public static double trgt2 = 90;
+    public static double trgt3 = 180;
+    public static double trgt4 = 270;
+
+    public Turret turret;
+
+
+    @Override
+    public void init() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        turret = new Turret(hardwareMap.get(DcMotorEx.class, "turretMotor"), true);
+        turret.setManualTarget(0);
+    }
+
+    @Override
+    public void loop() {
+        if (gamepad1.a) turret.setManualTarget(trgt1);
+        if (gamepad1.b) turret.setManualTarget(trgt2);
+        if (gamepad1.x) turret.setManualTarget(trgt3);
+        if (gamepad1.y) turret.setManualTarget(trgt4);
+        if (gamepad1.right_bumper) turret.setManualTarget(0);
+
+        turret.update(0, 0, 0, 100, 0);
+
+        telemetry.addData("target", turret.getTargetAngleDeg());
+        telemetry.addData("current", turret.getCurrentAngleDeg());
+        telemetry.addData("error", turret.getErrorDeg());
+        telemetry.addData("power", turret.getPower());
+        telemetry.addData("kP", TurretConfig.kP);
+        telemetry.addData("kD", TurretConfig.kD);
+        telemetry.update();
+    }
+}
