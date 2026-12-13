@@ -9,28 +9,29 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig;
+import org.firstinspires.ftc.teamcode.subsystems.robot;
 
 @Config
 @TeleOp
-public class TurretTuner extends OpMode {
+public class TurretTuner extends robot {
 
     public static double trgt1 = 45;
     public static double trgt2 = 90;
     public static double trgt3 = 180;
     public static double trgt4 = 270;
 
-    public Turret turret;
 
 
     @Override
     public void init() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        turret = new Turret(hardwareMap.get(DcMotorEx.class, "turretMotor"), true);
+        initBot(AUTO);
         turret.setManualTarget(0);
     }
 
     @Override
     public void loop() {
+        mecDrive();
         if (gamepad1.a) turret.setManualTarget(trgt1);
         if (gamepad1.b) turret.setManualTarget(trgt2);
         if (gamepad1.x) turret.setManualTarget(trgt3);

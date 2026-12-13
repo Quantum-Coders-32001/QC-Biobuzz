@@ -31,7 +31,6 @@ public class Teleop extends robot {
 
         // fields:
         private Follower follower;
-        private Turret turret;
         private boolean aimOn = true;
 
         public static double velocityStepTps = 15;

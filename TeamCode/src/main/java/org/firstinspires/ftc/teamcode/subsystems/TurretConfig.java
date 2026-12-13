@@ -27,7 +27,7 @@ public class TurretConfig {
 
     // ── Geometry ───────────────────────────────────────────────────────────────
     /** Mounting offset (deg) between turret encoder zero and robot forward. Their value is -90; measure on your robot. */
-    public static double ROTATION_OFFSET = -90;
+    public static double ROTATION_OFFSET = 0;
     /** Turret pivot offset from robot center, in robot frame (same length units as your pose). X forward, Y left. */
     public static double MOUNT_OFFSET_X = -1.35826762;
     public static double MOUNT_OFFSET_Y = 0;
