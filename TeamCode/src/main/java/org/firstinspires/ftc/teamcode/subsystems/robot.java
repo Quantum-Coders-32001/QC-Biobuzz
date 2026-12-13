@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import static org.firstinspires.ftc.teamcode.subsystems.PinpointUtil.resetPosAndIMU;
+
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -21,6 +23,8 @@ public abstract class robot extends OpMode {
     public  Servo rflwr, lflwr, gate;
     public  VoltageSensor voltageSensor;
 
+    private List<LynxModule> allHubs;
+
     public  Turret turret;
 
     public  double gateClosedPos = 0.55;
@@ -28,8 +32,14 @@ public abstract class robot extends OpMode {
 
     public double currentVoltage = 13.35;
 
+    public static int AUTO = 1;
 
-    public void initBot() {
+    public static int MANUAL = 67;
+
+
+
+
+    public void initBot(int AUTO) {
         turret = new Turret(hardwareMap.get(DcMotorEx.class, "turret"), true);
 
         fl = hardwareMap.dcMotor.get("fl");
@@ -71,11 +81,20 @@ public abstract class robot extends OpMode {
         currentVoltage = voltageSensor.getVoltage();
 
 
-        List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
+        allHubs = hardwareMap.getAll(LynxModule.class);
 
-        for (LynxModule hub : allHubs) {
-            hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+        if (AUTO == 1) {
+            for (LynxModule hub : allHubs) {
+                hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+            }
         }
+        else {
+            for (LynxModule module : allHubs) {
+                module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+            }
+        }
+
+        resetPosAndIMU(hardwareMap);
     }
 
 
@@ -138,6 +157,12 @@ public abstract class robot extends OpMode {
 
     public boolean isReady() {
         return target > 0 && Math.abs(target - shooter.getVelocity()) < TOLERANCE;
+    }
+
+    public void bulkManual() {
+        for (LynxModule module : allHubs) {
+            module.clearBulkCache();
+        }
     }
 
 

@@ -28,12 +28,13 @@ public class shooterTuner extends robot {
 
     @Override
     public void init() {
-        initBot();
+        initBot(MANUAL);
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
     }
 
     @Override
     public void loop() {
+        bulkManual();
         mecDrive();
 
 
