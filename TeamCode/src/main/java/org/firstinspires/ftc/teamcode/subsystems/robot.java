@@ -42,7 +42,7 @@ public abstract class robot extends OpMode {
     public void initBot(int AUTO) {
         turret = new Turret(hardwareMap.get(DcMotorEx.class, "turret"), true);
 
-        fl = hardwareMap.dcMotor.get("fl");
+        /* fl = hardwareMap.dcMotor.get("fl");
         bl = hardwareMap.dcMotor.get("bl");
         fr = hardwareMap.dcMotor.get("fr");
         br = hardwareMap.dcMotor.get("br");
@@ -76,6 +76,8 @@ public abstract class robot extends OpMode {
         rflwr = hardwareMap.get(Servo.class,"rflwr");
         lflwr = hardwareMap.get(Servo.class, "lflwr");
         rflwr.setDirection(Servo.Direction.REVERSE);
+
+         */
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         currentVoltage = voltageSensor.getVoltage();

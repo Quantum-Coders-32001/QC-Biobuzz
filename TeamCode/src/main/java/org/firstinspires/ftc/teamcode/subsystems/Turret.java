@@ -34,6 +34,10 @@ public class Turret {
     private double manualTargetDeg = 0;
     private boolean do360Motion = true;
 
+    private double voltage = TurretConfig.TUNED_VOLTAGE;
+
+    public void setVoltage(double v) { voltage = v; }
+
     public Turret(DcMotorEx motor, boolean resetEncoder) {
         this.motor = motor;
         if (resetEncoder) motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);

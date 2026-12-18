@@ -79,6 +79,7 @@ public class Teleop extends robot {
     @Override
     public void init() {
         initBot(AUTO);
+
         loopTimer = new looptimes(telemetry);
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(startX, startY, Math.toRadians(startHeadingDeg)));

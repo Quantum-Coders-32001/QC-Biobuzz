@@ -18,6 +18,7 @@ public class TurretTuner extends robot {
     public static double trgt1 = 45;
     public static double trgt2 = 90;
     public static double trgt3 = 180;
+
     public static double trgt4 = 270;
 
 
@@ -31,11 +32,11 @@ public class TurretTuner extends robot {
 
     @Override
     public void loop() {
-        mecDrive();
+
         if (gamepad1.a) turret.setManualTarget(trgt1);
         if (gamepad1.b) turret.setManualTarget(trgt2);
-        if (gamepad1.x) turret.setManualTarget(trgt3);
-        if (gamepad1.y) turret.setManualTarget(trgt4);
+        if (gamepad1.y) turret.setManualTarget(trgt3);
+        if (gamepad1.x) turret.setManualTarget(trgt4);
         if (gamepad1.right_bumper) turret.setManualTarget(0);
 
         turret.update(0, 0, 0, 100, 0);
@@ -46,6 +47,7 @@ public class TurretTuner extends robot {
         telemetry.addData("power", turret.getPower());
         telemetry.addData("kP", TurretConfig.kP);
         telemetry.addData("kD", TurretConfig.kD);
+        telemetry.addLine("For patricia the mosquito 🦟");
         telemetry.update();
     }
 }
