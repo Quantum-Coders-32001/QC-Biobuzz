@@ -13,7 +13,6 @@ public class TurretConfig {
     public static boolean MOTOR_REVERSED = true;
 
     public static double THRESHOLD = 1;
-    public static double SEAM_HYSTERESIS = 10;
 
     public static double kP = 0.01;
     public static double kI = 0;
@@ -26,6 +25,9 @@ public class TurretConfig {
     public static double MOUNT_OFFSET_Y = 0;
 
     public static double TUNED_VOLTAGE = 13;
+
+    public static double OVERLAP_DEG = 0;
+
 
 
     public static double TOF_SEC = 0.5;

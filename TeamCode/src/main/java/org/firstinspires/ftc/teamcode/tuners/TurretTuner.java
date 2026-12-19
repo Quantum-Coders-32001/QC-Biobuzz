@@ -17,9 +17,18 @@ public class TurretTuner extends robot {
 
     public static double trgt1 = 45;
     public static double trgt2 = 90;
-    public static double trgt3 = 180;
+    public static double trgt3 = 175;
 
-    public static double trgt4 = 270;
+    public static double trgt4 = -45;
+
+    public static double trgt5 = -90;
+
+    public static double trgt6 = -180;
+
+    public static double trgt7 = -175;
+
+
+
 
 
 
@@ -37,6 +46,10 @@ public class TurretTuner extends robot {
         if (gamepad1.b) turret.setManualTarget(trgt2);
         if (gamepad1.y) turret.setManualTarget(trgt3);
         if (gamepad1.x) turret.setManualTarget(trgt4);
+        if (gamepad1.dpad_up) turret.setManualTarget(trgt5);
+        if (gamepad1.dpad_right) turret.setManualTarget(trgt6);
+        if (gamepad1.dpad_left) turret.setManualTarget(trgt7);
+
         if (gamepad1.right_bumper) turret.setManualTarget(0);
 
         turret.update(0, 0, 0, 100, 0);

@@ -34,9 +34,7 @@ public class Turret {
     private double manualTargetDeg = 0;
     private boolean do360Motion = true;
 
-    private double voltage = TurretConfig.TUNED_VOLTAGE;
 
-    public void setVoltage(double v) { voltage = v; }
 
     public Turret(DcMotorEx motor, boolean resetEncoder) {
         this.motor = motor;
@@ -64,17 +62,20 @@ public class Turret {
         if (!enabled) targetAngleDeg = -TurretConfig.ROTATION_OFFSET;
         if (manualTargetEnabled) targetAngleDeg = manualTargetDeg;
 
-        targetAngleDeg = ((targetAngleDeg % 360) + 360) % 360;
+        double LIMIT = 180 + TurretConfig.OVERLAP_DEG;
 
-        if (do360Motion) {
-            if (!Double.isNaN(lastTargetDeg)) {
-                double jump = targetAngleDeg - lastTargetDeg;
-                if (jump > 360 - TurretConfig.SEAM_HYSTERESIS) targetAngleDeg = 0;
-                else if (jump < -(360 - TurretConfig.SEAM_HYSTERESIS)) targetAngleDeg = 360;
-            }
-        } else {
-            targetAngleDeg = Math.max(270, Math.min(360, targetAngleDeg));
+        // wrap to [-180, 180)
+        targetAngleDeg = ((targetAngleDeg + 180) % 360 + 360) % 360 - 180;
+
+        // near the seam, use the equivalent angle closer to where the turret is, if within LIMIT
+        double alt = targetAngleDeg + (targetAngleDeg < 0 ? 360 : -360);
+        if (Math.abs(alt) <= LIMIT
+                && Math.abs(alt - currentAngleDeg) < Math.abs(targetAngleDeg - currentAngleDeg)) {
+            targetAngleDeg = alt;
         }
+
+    // safety clamp
+        targetAngleDeg = Math.max(-LIMIT, Math.min(LIMIT, targetAngleDeg));
         lastTargetDeg = targetAngleDeg;
 
         lastPower = pidf(targetAngleDeg - currentAngleDeg);
