@@ -23,8 +23,8 @@ import org.firstinspires.ftc.teamcode.subsystems.robot;
 import java.util.List;
 
 
-@TeleOp(name = "Turret Teleop", group = "teleop")
-public class Teleop extends robot {
+@TeleOp(name = "Red Teleop", group = "teleop")
+public class RedTeleop extends robot {
     private looptimes loopTimer;
         public static double startX = 52.51117873267859, startY = 9.001187513653864, startHeadingDeg = 90;
         public static double goalX = 57.6, goalY = 71.5;
@@ -172,8 +172,7 @@ public class Teleop extends robot {
 
         if (aimOn) turret.enable(); else turret.disable();
 
-        Pose cp = follower.pose();
-        turret.update(cp.x(), cp.y(), cp.heading(), goalX, goalY);
+        turret.update(follower.pose());
     }
 
     // flywheel

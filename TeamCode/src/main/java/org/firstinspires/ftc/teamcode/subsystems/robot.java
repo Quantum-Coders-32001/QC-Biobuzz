@@ -9,15 +9,14 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 
 import java.util.List;
 
 public abstract class robot extends OpMode {
-    private static final double kS = 0, kV = 0, kP = 0, kShot = 0; // your values
-    private static final double BRAKE_THRESHOLD = 100, TOLERANCE = 40;
-    private double target = 0;
+
     public  DcMotor fl, fr, bl, br, transferL, transferR;
     public  DcMotorEx shooter;
     public  Servo rflwr, lflwr, gate;
@@ -57,6 +56,7 @@ public abstract class robot extends OpMode {
         bl.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         br.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -73,13 +73,12 @@ public abstract class robot extends OpMode {
         gate = hardwareMap.get(Servo.class, "gate");
         gate.setPosition(gateClosedPos);
 
-        /*
+
 
         rflwr = hardwareMap.get(Servo.class,"rflwr");
-        lflwr = hardwareMap.get(Servo.class, "lflwr");
         rflwr.setDirection(Servo.Direction.REVERSE);
 
-         */
+
 
 
 
@@ -87,17 +86,17 @@ public abstract class robot extends OpMode {
         currentVoltage = voltageSensor.getVoltage();
 
 
-        allHubs = hardwareMap.getAll(LynxModule.class);
+        LynxModule encoderHub = hardwareMap.get(
+                LynxModule.class, "Expansion Hub 2"
+        );
+
 
         if (AUTO == 1) {
-            for (LynxModule hub : allHubs) {
-                hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
-            }
+                encoderHub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
         else {
-            for (LynxModule module : allHubs) {
-                module.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
-            }
+            encoderHub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
+
         }
 
         resetPosAndIMU(hardwareMap);
@@ -141,35 +140,52 @@ public abstract class robot extends OpMode {
     }
 
 
-    public void setVelocity(double velocity) {
-        setVelocity(velocity, false);
-    }
-
-    public void setVelocity(double velocity, boolean feeding) {
-        target = velocity;
-        if (target <= 0) {
-            shooter.setPower(0);
-            return;
-        }
-
-        double error = target - shooter.getVelocity();
-        double ff = (kS + kV * target) / voltageSensor.getVoltage();
-        double power = ff + kP * error;
-        if (feeding) power += kShot;
-
-        double minPower = (error < -BRAKE_THRESHOLD) ? -0.3 : 0.0;
-        shooter.setPower(Range.clip(power, minPower, 1.0));
-    }
-
-    public boolean isReady() {
-        return target > 0 && Math.abs(target - shooter.getVelocity()) < TOLERANCE;
-    }
-
     public void bulkManual() {
         for (LynxModule module : allHubs) {
             module.clearBulkCache();
         }
     }
 
+    private static final double kS = 0, kV = 0, kP = 0, kShot = 0;
+    private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
+    private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 
-}
+    private double shooterTarget = 0, shooterVbat = 12, shooterVel = 0;
+    private boolean shooterFeeding = false, shooterReady = false;
+    private final ElapsedTime shooterVoltageTimer = new ElapsedTime();
+
+    public void setVelocity(double target) { shooterTarget = target; }
+    public void setFeeding(boolean feeding) { shooterFeeding = feeding; }
+
+    // call ONCE per loop
+    public void update() {
+        updateShooter();
+        turret.update();
+    }
+
+    private void updateShooter() {
+        if (shooterVoltageTimer.milliseconds() > 500) {
+            shooterVbat = Math.max(voltageSensor.getVoltage(), 6.0);
+            shooterVoltageTimer.reset();
+        }
+        shooterVel = shooter.getVelocity();
+
+        double absErr = Math.abs(shooterTarget - shooterVel);
+        shooterReady = shooterTarget > 0
+                && absErr < (shooterReady ? TOLERANCE * READY_EXIT_MULT : TOLERANCE);
+
+        if (shooterTarget <= 0) {
+            shooter.setPower(0);
+            return;
+        }
+
+        double error = shooterTarget - shooterVel;
+        double power = (kS + kV * shooterTarget) / shooterVbat + kP * error;
+        if (Math.abs(gate.getPosition() - gateOpenPos) < 0.01) power += kShot;
+
+        double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
+        shooter.setPower(Range.clip(power, minPower, 1.0));
+    }
+
+    public boolean isReady() { return shooterReady; }
+    public double getShooterVelocity() { return shooterVel; } }

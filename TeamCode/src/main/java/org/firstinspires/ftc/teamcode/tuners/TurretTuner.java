@@ -42,6 +42,7 @@ public class TurretTuner extends robot {
     @Override
     public void loop() {
 
+        mecDrive();
         if (gamepad1.a) turret.setManualTarget(trgt1);
         if (gamepad1.b) turret.setManualTarget(trgt2);
         if (gamepad1.y) turret.setManualTarget(trgt3);

@@ -16,7 +16,7 @@ public class TurretConfig {
 
     public static double kP = 0.01;
     public static double kI = 0;
-    public static double kD = 0.0001;
+    public static double kD = 0.000;
     public static double kF = 0.086;
 
 
@@ -26,7 +26,12 @@ public class TurretConfig {
 
     public static double TUNED_VOLTAGE = 13;
 
-    public static double OVERLAP_DEG = 0;
+    public static double OVERLAP_DEG = 7;
+
+    public static double GOAL_X = 57.6, GOAL_Y = 71.5;
+    public static double AIM_SHIFT_MAX_IN = 4;
+    public static double AIM_SHIFT_RANGE_IN = 40;
+    public static double AIM_SHIFT_SIGN = 1;
 
 
 
