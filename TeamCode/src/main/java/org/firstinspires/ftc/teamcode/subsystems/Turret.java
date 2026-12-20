@@ -134,8 +134,8 @@ public class Turret {
     public enum Alliance { RED, BLUE }
 
     private static final double BLUE_CELL_X = 84, RED_CELL_X = 57.6;
-    private static final double CELL_HIGH_Y = 78.28, CELL_LOW_Y = 64.79;
-    private static final double CELL_SWITCH_Y = 70, CELL_HYST = 2;
+    private static final double CELL_HIGH_Y = 78.28, CELL_LOW_Y = 61.61;
+    private static final double CELL_SWITCH_Y = 72, CELL_HYST = 2;
 
     private boolean aiming = false;
     private Pose aimPose = null;

@@ -128,8 +128,8 @@ public abstract class robot extends OpMode {
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
         // Left side strafe sign flipped vs the example: the left front/back motors are swapped
         // on this robot, so strafing was spinning the left wheels the wrong way. reyansh btw
-        double frontLeftPower = (y - x + rx) / denominator;
-        double backLeftPower = (y + x + rx) / denominator;
+        double frontLeftPower = (y + x + rx) / denominator;
+        double backLeftPower = (y - x + rx) / denominator;
         double frontRightPower = (y - x - rx) / denominator;
         double backRightPower = (y + x - rx) / denominator;
 

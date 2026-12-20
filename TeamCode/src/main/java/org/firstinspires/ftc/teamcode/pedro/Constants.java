@@ -55,9 +55,9 @@ public class Constants {
                 new Foresight(foresightConfig));
     }
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
-        c.frontLeftName.set("bl");
+        c.frontLeftName.set("fl");
         c.frontRightName.set("fr");
-        c.backLeftName.set("fl");
+        c.backLeftName.set("bl");
         c.backRightName.set("br");
         c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
         c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);

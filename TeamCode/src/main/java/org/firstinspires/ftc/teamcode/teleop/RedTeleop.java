@@ -26,7 +26,7 @@ import java.util.List;
 @TeleOp(name = "Red Teleop", group = "teleop")
 public class RedTeleop extends robot {
     private looptimes loopTimer;
-        public static double startX = 52.51117873267859, startY = 9.001187513653864, startHeadingDeg = 90;
+        public static double startX = 28.361274458963166, startY = 9.144650849457541, startHeadingDeg = 90;
         public static double goalX = 57.6, goalY = 71.5;
 
         // fields:
