@@ -14,8 +14,8 @@ import org.firstinspires.ftc.teamcode.subsystems.robot;
 public class ShooterTunerV2 extends robot {
 
     // ---- controller gains (kS, kV in VOLTS; kP in power per tick/sec) ----
-    public static double kS = 0.8094, kV = 0.004139, kP = 0, kShot = 0;
-    public static double TARGET_VELOCITY = 1500;           // ticks/sec
+    public static double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
+    public static double TARGET_VELOCITY = 2150;           // ticks/sec
 
     // ---- readiness / braking ----
     public static double TOLERANCE = 40;                   // ticks/sec to become ready
@@ -72,7 +72,7 @@ public class ShooterTunerV2 extends robot {
 
     @Override
     public void init() {
-        initBot(AUTO);
+        initBot(MANUAL);
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         vbat = Math.max(voltageSensor.getVoltage(), 6.0);
         voltageTimer.reset();
@@ -83,6 +83,7 @@ public class ShooterTunerV2 extends robot {
 
     @Override
     public void loop() {
+        bulkManual();
         double dt = Math.max(loopTimer.seconds(), 1e-3);
         loopTimer.reset();
         double ms = dt * 1000.0;
@@ -118,6 +119,7 @@ public class ShooterTunerV2 extends robot {
         }
         if (gamepad2.right_bumper) {
             transferR.setPower(1);
+            transferL.setPower(1);
             gate.setPosition(gateClosedPos);
         }
         else {

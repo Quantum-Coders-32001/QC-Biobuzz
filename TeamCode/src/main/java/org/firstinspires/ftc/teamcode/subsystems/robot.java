@@ -23,7 +23,7 @@ public abstract class robot extends OpMode {
     public  Servo rflwr, lflwr, gate;
     public  VoltageSensor voltageSensor;
 
-    private List<LynxModule> allHubs;
+    private LynxModule encoderHub;
 
     public  Turret turret;
 
@@ -88,10 +88,10 @@ public abstract class robot extends OpMode {
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         currentVoltage = voltageSensor.getVoltage();
 
-        ll = hardwareMap.get(Limelight3A.class, "ll");
+        // ll = hardwareMap.get(Limelight3A.class, "ll");
 
 
-        LynxModule encoderHub = hardwareMap.get(
+       encoderHub = hardwareMap.get(
                 LynxModule.class, "Expansion Hub 2"
         );
 
@@ -146,12 +146,12 @@ public abstract class robot extends OpMode {
 
 
     public void bulkManual() {
-        for (LynxModule module : allHubs) {
-            module.clearBulkCache();
-        }
+
+        encoderHub.clearBulkCache();
+
     }
 
-    private static final double kS = 0, kV = 0, kP = 0, kShot = 0;
+    private static final double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
     private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
     private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 

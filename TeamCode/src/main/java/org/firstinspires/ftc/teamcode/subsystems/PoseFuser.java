@@ -17,11 +17,11 @@ import java.util.Map;
 @Config
 public class PoseFuser {
     // ---- filter tunables ----
-    public static double Q_PER_IN = 0.02;      // in^2 of offset variance added per inch driven
-    public static double Q_PER_SEC = 0.005;    // in^2 per second
+    public static double Q_PER_IN = 0.005;      // in^2 of offset variance added per inch driven
+    public static double Q_PER_SEC = 0.001;    // in^2 per second
     public static double R_BASE = 1.0;         // in^2, measurement variance at d = 0
     public static double R_PER_IN2 = 0.0005;   // extra variance * d^2
-    public static double GATE_SIGMA = 3.0, GATE_MIN_IN = 6.0;
+    public static double GATE_SIGMA = 3.0, GATE_MIN_IN = 3.0;
     public static double MAX_TAG_DIST_IN = 110;
     public static double MAX_AGE_MS = 150;
     public static double MAX_TURRET_DPS = 60;  // skip frames while the turret slews faster than this
@@ -34,7 +34,7 @@ public class PoseFuser {
 
     // camera lens position relative to the turret spin axis, turret at 0 deg, inches.
     // CAM_FWD_IN: forward is +. CAM_LEFT_IN: LEFT is +. TODO(measure)
-    public static double CAM_FWD_IN = 0, CAM_LEFT_IN = 0;
+    public static double CAM_FWD_IN = -0.92, CAM_LEFT_IN = 0;
 
     // tag id -> {x, y} Pedro inches, converted from ftc2026BIOBUZZ.fmap
     public static final Map<Integer, double[]> TAGS = new HashMap<>();
