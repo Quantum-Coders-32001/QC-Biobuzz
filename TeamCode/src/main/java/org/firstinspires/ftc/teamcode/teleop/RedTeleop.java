@@ -217,6 +217,7 @@ public class RedTeleop extends robot {
         telemetryTimer.reset();
         double v = shooterVelTps;
         telemetry.addData("target velocity", "%.0f", targetVelocity);
+        telemetry.addData("turret error", "%.2f", turret.getErrorDeg());
         telemetry.addData("vel", v);
         loopTimer.show(telemetry);
         telemetry.update();

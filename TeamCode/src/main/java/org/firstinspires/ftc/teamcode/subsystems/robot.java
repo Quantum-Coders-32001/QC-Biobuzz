@@ -26,8 +26,8 @@ public abstract class robot extends OpMode {
 
     public  Turret turret;
 
-    public  double gateClosedPos = 0.55;
-    public  double gateOpenPos = 0.8;
+    public  double gateClosedPos = 0.47;
+    public  double gateOpenPos = 0.3;
 
     public double currentVoltage = 13.35;
 

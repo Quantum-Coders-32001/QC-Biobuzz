@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.*;
+
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -58,20 +60,20 @@ public class Turret {
 
         if (!enabled) targetAngleDeg = -TurretConfig.ROTATION_OFFSET;
         if (manualTargetEnabled) targetAngleDeg = manualTargetDeg;
+        double minDeg = -TurretConfig.MAX_LEFT_DEG;
+        double maxDeg =  TurretConfig.MAX_RIGHT_DEG;
 
-        double LIMIT = 180 + TurretConfig.OVERLAP_DEG;
-
-        // wrap to [-180, 180)
+// wrap to [-180, 180)
         targetAngleDeg = ((targetAngleDeg + 180) % 360 + 360) % 360 - 180;
 
-        // use the equivalent angle closer to the turret, if within LIMIT
-        double alt = targetAngleDeg + (targetAngleDeg < 0 ? 360 : -360);
-        if (Math.abs(alt) <= LIMIT
-                && Math.abs(alt - currentAngleDeg) < Math.abs(targetAngleDeg - currentAngleDeg)) {
-            targetAngleDeg = alt;
+// among equivalent angles, pick the one inside the limits that's closest to the turret
+        double best = Double.NaN;
+        for (double c : new double[]{targetAngleDeg, targetAngleDeg + 360, targetAngleDeg - 360}) {
+            if (c < minDeg || c > maxDeg) continue;
+            if (Double.isNaN(best) || Math.abs(c - currentAngleDeg) < Math.abs(best - currentAngleDeg)) best = c;
         }
-
-        targetAngleDeg = Math.max(-LIMIT, Math.min(LIMIT, targetAngleDeg));
+        if (Double.isNaN(best)) best = Math.max(minDeg, Math.min(maxDeg, targetAngleDeg));
+        targetAngleDeg = best;
         lastTargetDeg = targetAngleDeg;
 
         lastPower = pidf(targetAngleDeg - currentAngleDeg);
@@ -80,14 +82,10 @@ public class Turret {
 
     public void update(Pose p) { update(p, 0, 0); }
 
-    // goalDx/goalDy = extra offset (e.g. SOTM velocity lead)
     public void update(Pose p, double goalDx, double goalDy) {
-        double dy = p.y() - TurretConfig.GOAL_Y;
-        double shift = -TurretConfig.AIM_SHIFT_SIGN * TurretConfig.AIM_SHIFT_MAX_IN
-                * Math.max(-1, Math.min(1, dy / TurretConfig.AIM_SHIFT_RANGE_IN));
         update(p.x(), p.y(), p.heading(),
                 TurretConfig.GOAL_X + goalDx,
-                TurretConfig.GOAL_Y + shift + goalDy);
+                TurretConfig.GOAL_Y + goalDy);
     }
 
     private double pidf(double error) {
@@ -133,9 +131,7 @@ public class Turret {
 
     public enum Alliance { RED, BLUE }
 
-    private static final double BLUE_CELL_X = 84, RED_CELL_X = 57.6;
-    private static final double CELL_HIGH_Y = 78.28, CELL_LOW_Y = 61.61;
-    private static final double CELL_SWITCH_Y = 72, CELL_HYST = 2;
+
 
     private boolean aiming = false;
     private Pose aimPose = null;
@@ -149,7 +145,7 @@ public class Turret {
 
     public void update() {
         if (aiming && aimPose != null) {
-            if (aimPose.y() > CELL_SWITCH_Y + CELL_HYST) useHighCell = true;
+            if (aimPose.y() > TurretConfig.CELL_SWITCH_Y + CELL_HYST) useHighCell = true;
             else if (aimPose.y() < CELL_SWITCH_Y - CELL_HYST) useHighCell = false;
 
             double gx = alliance == Alliance.BLUE ? BLUE_CELL_X : RED_CELL_X;
