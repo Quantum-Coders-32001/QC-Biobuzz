@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import static org.firstinspires.ftc.teamcode.subsystems.PinpointUtil.resetPosAndIMU;
 
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -34,6 +35,8 @@ public abstract class robot extends OpMode {
     public static int AUTO = 1;
 
     public static int MANUAL = 67;
+
+    public Limelight3A ll;
 
 
 
@@ -84,6 +87,8 @@ public abstract class robot extends OpMode {
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         currentVoltage = voltageSensor.getVoltage();
+
+        ll = hardwareMap.get(Limelight3A.class, "ll");
 
 
         LynxModule encoderHub = hardwareMap.get(

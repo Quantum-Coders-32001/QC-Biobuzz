@@ -84,6 +84,7 @@ public class RedTeleop extends robot {
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(startX, startY, Math.toRadians(startHeadingDeg)));
         shooterPid = new PIDController(SHOOTER_P, SHOOTER_I, SHOOTER_D, SHOOTER_F, true);
+        turret.initVision(ll, PIPELINE_RED);
     }
     @Override
 

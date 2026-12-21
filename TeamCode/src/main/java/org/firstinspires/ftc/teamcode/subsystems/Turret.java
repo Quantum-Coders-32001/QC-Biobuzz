@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.*;
 
 import com.pedropathing.math.Pose;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -26,6 +27,10 @@ public class Turret {
     private double lastPower = 0;
 
     private boolean enabled = true;
+
+    private PoseFuser fuser = null;
+    private boolean visionEnabled = true;
+
     private boolean manualTargetEnabled = false;
     private double manualTargetDeg = 0;
     private boolean do360Motion = true;
@@ -47,6 +52,11 @@ public class Turret {
         double ticksPerDeg = (TurretConfig.TPR * TurretConfig.GEAR_RATIO) / 360.0;
         currentAngleDeg = TurretConfig.ENCODER_SIGN * motor.getCurrentPosition() / ticksPerDeg;
 
+        if (fuser != null && visionEnabled) {
+            Pose f = fuser.update(new Pose(robotX, robotY, robotHeadingRad), currentAngleDeg);
+            robotX = f.x();
+            robotY = f.y();
+        }
         double cos = Math.cos(robotHeadingRad), sin = Math.sin(robotHeadingRad);
         turretX = robotX + TurretConfig.MOUNT_OFFSET_X * cos - TurretConfig.MOUNT_OFFSET_Y * sin;
         turretY = robotY + TurretConfig.MOUNT_OFFSET_X * sin + TurretConfig.MOUNT_OFFSET_Y * cos;
@@ -112,6 +122,19 @@ public class Turret {
 
 
     public void enable() { enabled = true; }
+
+    /** Optional Limelight fusion. Safe if the Limelight isn't in the config: vision just stays off. */
+    public void initVision(Limelight3A ll, int pipeline) {
+        if (ll == null) { fuser = null; return; }
+        ll.pipelineSwitch(pipeline);
+        ll.start();                       // drop this line if you already start it in robot.java
+        fuser = new PoseFuser(ll);
+    }
+
+    public void setVisionEnabled(boolean on) { visionEnabled = on; }
+    public boolean isVisionEnabled() { return visionEnabled; }
+    public PoseFuser getFuser() { return fuser; }
+
     public void disable() { enabled = false; }
     public boolean isEnabled() { return enabled; }
 
