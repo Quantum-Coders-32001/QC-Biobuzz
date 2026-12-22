@@ -1,6 +1,10 @@
 package org.firstinspires.ftc.teamcode.teleop;
 
 import static org.firstinspires.ftc.teamcode.config.RobotConstants.*;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_ALT_X;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_ALT_Y;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_X;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_Y;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -26,33 +30,28 @@ import java.util.List;
 @TeleOp(name = "Red Teleop", group = "teleop")
 public class RedTeleop extends robot {
     private looptimes loopTimer;
-        public static double startX = 28.361274458963166, startY = 9.144650849457541, startHeadingDeg = 90;
-        public static double goalX = 57.6, goalY = 71.5;
+    public static double startX = 28.361274458963166, startY = 9.144650849457541, startHeadingDeg = 90;
+    public static double goalX = 57.6, goalY = 71.5;
 
-        // fields:
-        private Follower follower;
-        private boolean aimOn = true;
+    // fields:
+    private Follower follower;
+    private boolean aimOn = true;
 
-        public static double velocityStepTps = 15;
-        
-
+    public static double velocityStepTps = 15;
 
 
 
 
 
-    private static final double TICKS_PER_REV = 28;
-    private static final double SHOOTER_P = 0.006;
-    private static final double SHOOTER_I = 0;
-    private static final double SHOOTER_D = 0;
-    private static final double SHOOTER_F = 1;
-    private static final double SHOOTER_MAX_RPM = 5200;
-    private static final double SHOOTER_TUNED_VOLTAGE = 13.0; // battery voltage the gains were tuned at
-    private static final double SHOOTER_MOTOR_THRESHOLD = 0.005;
+
+
+    private static final double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
+    private static final double BRAKE_THRESHOLD = 100;
+    private static final double MAX_BRAKE = 0.3;
+    private static final double POWER_DEADBAND = 0.002;
 
     private static final double START_TARGET_TPS = 2155;
-    
-    private PIDController shooterPid;
+
     private double lastShooterPower = Double.NaN;
 
     // Shooter velocity read once per loop (ticks/sec)
@@ -83,8 +82,11 @@ public class RedTeleop extends robot {
         loopTimer = new looptimes(telemetry);
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(startX, startY, Math.toRadians(startHeadingDeg)));
-        shooterPid = new PIDController(SHOOTER_P, SHOOTER_I, SHOOTER_D, SHOOTER_F, true);
         turret.initVision(ll, PIPELINE_RED);
+        turret.setVisionEnabled(true);
+        if (turret.getFuser() != null) {
+            turret.getFuser().setAllowedTagRange(30, 37);
+        }
     }
     @Override
 
@@ -131,10 +133,8 @@ public class RedTeleop extends robot {
     private void setFlower(boolean down) {
         if (down) {
             rflwr.setPosition(rflwr_down);
-            lflwr.setPosition(lflwr_down);
         } else {
             rflwr.setPosition(rflwr_up);
-            lflwr.setPosition(lflwr_up);
         }
     }
 
@@ -173,7 +173,21 @@ public class RedTeleop extends robot {
 
         if (aimOn) turret.enable(); else turret.disable();
 
-        turret.update(follower.pose());
+        Pose pose = follower.pose();
+        double targetX;
+        double targetY;
+        if (pose.x() > 70.75) {
+            targetX = CELL_AIM_OTHER_ALT_X;
+            targetY = CELL_AIM_OTHER_ALT_Y;
+        } else if (pose.x() < 34.75) {
+            targetX = CELL_AIM_ALT_X;
+            targetY = CELL_AIM_ALT_Y;
+        } else {
+            targetX = goalX;
+            targetY = goalY;
+        }
+
+        turret.update(pose.x(), pose.y(), pose.heading(), targetX, targetY);
     }
 
     // flywheel
@@ -182,31 +196,32 @@ public class RedTeleop extends robot {
         shooterVelTps = shooter.getVelocity();
 
         if (voltageTimer.milliseconds() > 500) {
-            cachedVoltage = voltageSensor.getVoltage();
+            cachedVoltage = Math.max(voltageSensor.getVoltage(), 6.0);
             voltageTimer.reset();
         }
 
-        double targetRPM = targetVelocity * 60.0 / TICKS_PER_REV;
-        double currentRPM = shooterVelTps * 60.0 / TICKS_PER_REV;
-
-        if (targetRPM <= 0) {
+        if (targetVelocity <= 0) {
             setShooterPowerCached(0);
             return;
         }
 
-        double power;
-        if (!gamepad2.a) {
-            power = shooterPid.update(targetRPM, currentRPM, cachedVoltage);
-        } else {
-            power = shooterVelTps < targetVelocity - BANG_DEADBAND_TPS ? BANG_POWER : 0;
+        double error = targetVelocity - shooterVelTps;
+        double ff = (kS + kV * targetVelocity) / cachedVoltage;
+        double power = ff + kP * error;
+        if (gamepad2.right_bumper) {
+            power += kShot;
         }
+        double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
+        power = Range.clip(power, minPower, 1.0);
         setShooterPowerCached(power);
     }
 
     /** Only writes the motor when the power changed by more than the threshold. */
     private void setShooterPowerCached(double power) {
+        boolean zeroChange = !Double.isNaN(lastShooterPower) && ((power == 0) != (lastShooterPower == 0));
         if (Double.isNaN(lastShooterPower)
-                || Math.abs(power - lastShooterPower) > SHOOTER_MOTOR_THRESHOLD) {
+                || zeroChange
+                || Math.abs(power - lastShooterPower) > POWER_DEADBAND) {
             shooter.setPower(power);
             lastShooterPower = power;
         }
@@ -220,6 +235,7 @@ public class RedTeleop extends robot {
         telemetry.addData("target velocity", "%.0f", targetVelocity);
         telemetry.addData("turret error", "%.2f", turret.getErrorDeg());
         telemetry.addData("vel", v);
+        telemetry.addData("Robot pos",follower.pose());
         loopTimer.show(telemetry);
         telemetry.update();
     }
@@ -229,70 +245,5 @@ public class RedTeleop extends robot {
         if (shooter != null) shooter.setPower(0);
         if (transferL != null) { transferL.setPower(0); transferR.setPower(0); }
         if (gate != null) gate.setPosition(gateClosedPos);
-    }
-
-    /** PIDController with the 5200 max RPM and 13V tuned voltage pulled out into constants. */
-    private static class PIDController {
-        private double kP, kI, kD, kF, integral, lastError, lastTime;
-        private boolean isVelocity;
-        private double deadband = 0.15;
-        private double ffRampRange = 5.0; // Angle range over which kF is linearly ramped
-
-        PIDController(double p, double i, double d, double f, boolean velocityMode) {
-            kP = p;
-            kI = i;
-            kD = d;
-            kF = f;
-            lastTime = System.nanoTime() / 1e9;
-            isVelocity = velocityMode;
-            reset();
-        }
-
-        double update(double target, double current, double voltage) {
-            double currentTime = System.nanoTime() / 1e9;
-            double dt = currentTime - lastTime;
-            if (dt <= 0) return 0;
-
-            lastTime = currentTime;
-
-            double error = target - current;
-            double absError = Math.abs(error);
-
-            // --- DEADBAND LOGIC ---
-            if (!isVelocity && absError < deadband) {
-                integral = 0;
-                lastError = error;
-                return 0;
-            }
-
-            if (kI != 0) {
-                integral += error * dt;
-                integral = Range.clip(integral, -1, 1);
-            } else {
-                integral = 0;
-            }
-
-            double derivative = (error - lastError) / dt;
-            lastError = error;
-
-            double ff = 0;
-            if (isVelocity) {
-                ff = kF * (target / SHOOTER_MAX_RPM);
-            } else {
-                double ffScale = Math.min(absError / ffRampRange, 1.0);
-                ff = Math.signum(error) * kF * ffScale;
-            }
-
-            double voltageComp = SHOOTER_TUNED_VOLTAGE / Math.max(voltage, 1.0);
-            double output = (ff + (kP * error) + (kI * integral) + (kD * derivative)) * voltageComp;
-
-            return Range.clip(output, -1, 1);
-        }
-
-        void reset() {
-            lastTime = System.nanoTime() / 1e9;
-            integral = 0;
-            lastError = 0;
-        }
     }
 }

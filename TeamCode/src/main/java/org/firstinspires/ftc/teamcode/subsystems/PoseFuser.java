@@ -77,6 +77,14 @@ public class PoseFuser {
     private double turretDps = 0;
 
     // tip detection state
+
+    private boolean tipDetection = false;
+
+    /** Auto only. */
+    public void setTipDetection(boolean on) {
+        tipDetection = on;
+        if (!on) resetTip();
+    }
     private Boolean trackHigh = null;   // null = any tag, true = y>72 cell, false = y<72 cell
     private boolean tipped = false;
     private int tipCount = 0, accepted = 0;
@@ -85,6 +93,14 @@ public class PoseFuser {
 
     public double lastInnovationIn = Double.NaN;
     public boolean lastAccepted = false;
+
+    private int minTagId = Integer.MIN_VALUE;
+    private int maxTagId = Integer.MAX_VALUE;
+
+    public void setAllowedTagRange(int minId, int maxId) {
+        this.minTagId = minId;
+        this.maxTagId = maxId;
+    }
 
     public PoseFuser(Limelight3A ll) { this.ll = ll; }
 
@@ -148,7 +164,9 @@ public class PoseFuser {
         double sx = 0, sy = 0, sw = 0, resSum = 0;
         int resN = 0;
         for (LLResultTypes.FiducialResult f : fr) {
-            double[] tag = TAGS.get(f.getFiducialId());
+            int id = f.getFiducialId();
+            if (id < minTagId || id > maxTagId) continue;
+            double[] tag = TAGS.get(id);
             if (tag == null) continue;
             Pose3D tp;
             try { tp = f.getTargetPoseRobotSpace(); } catch (RuntimeException e) { continue; }

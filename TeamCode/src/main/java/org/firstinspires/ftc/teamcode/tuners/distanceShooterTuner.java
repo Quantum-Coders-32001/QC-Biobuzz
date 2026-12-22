@@ -1,5 +1,10 @@
 package org.firstinspires.ftc.teamcode.tuners;
 
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_ALT_X;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_ALT_Y;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_X;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_Y;
+
 import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
@@ -9,18 +14,19 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
+
 @Config
 @TeleOp
 public class distanceShooterTuner extends robot {
 
     public static int velocity = 2300;
+    public static double goalX = 57.6, goalY = 71.5;
 
     private Follower follower;
 
     double currentVelocity;
 
-
-    Pose startPose = new Pose(5.8047194080080144, 132.66073466317803, Math.toRadians(270));
+    Pose startPose = new Pose(28.361274458963166, 9.144650849457541, Math.toRadians(90));
 
     @Override
     public void init() {
@@ -29,19 +35,33 @@ public class distanceShooterTuner extends robot {
         follower.setPose(startPose);
         turret.setAiming(Turret.Alliance.BLUE);
         update();
-
     }
 
     @Override
     public void loop() {
         Pose p = follower.pose();
-        double aimX = turret.getAimX(), aimY = turret.getAimY();
+
+        double aimX;
+        double aimY;
+        if (p.x() > CELL_AIM_OTHER_ALT_X) {
+            aimX = CELL_AIM_OTHER_ALT_X;
+            aimY = CELL_AIM_OTHER_ALT_Y;
+        } else if (p.x() < 46.75) {
+            aimX = CELL_AIM_ALT_X;
+            aimY = CELL_AIM_ALT_Y;
+        } else {
+            aimX = goalX;
+            aimY = goalY;
+        }
 
         if (gamepad1.aWasPressed()) {
             double dist = Math.hypot(aimX - p.x(), aimY - p.y());
             telemetry.log().add("dist=%s vel=%s", dist, velocity);
         }
+
         turret.setPose(p);
+        turret.update(p.x(), p.y(), p.heading(), aimX, aimY);
+
         bulkManual();
         ManualDrive.driveOrHold(
                 follower,
@@ -51,9 +71,27 @@ public class distanceShooterTuner extends robot {
         );
         currentVelocity = shooter.getVelocity();
         setVelocity(velocity);
+
+        if (gamepad2.a) {
+            transferL.setPower(1);
+            transferR.setPower(0.5);
+        } else {
+            transferL.setPower(0);
+            transferR.setPower(0);
+        }
+        if (gamepad2.right_bumper) {
+            transferR.setPower(1);
+            transferL.setPower(1);
+            gate.setPosition(gateClosedPos);
+        } else {
+            gate.setPosition(gateOpenPos);
+        }
+
         follower.update();
         telemetry.addData("Target Velocity", "%d", velocity);
         telemetry.addData("Velocity", "%.0f", currentVelocity);
+        telemetry.addData("Aim X", "%.2f", aimX);
+        telemetry.addData("Aim Y", "%.2f", aimY);
         telemetry.update();
         update();
     }

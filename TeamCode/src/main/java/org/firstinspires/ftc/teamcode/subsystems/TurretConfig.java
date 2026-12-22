@@ -47,4 +47,88 @@ public class TurretConfig {
     public static final double BLUE_CELL_X = 84, RED_CELL_X = 57.6;
     public static final double CELL_HIGH_Y = 89.67, CELL_LOW_Y = 51.43;
     public static final double CELL_SWITCH_Y = 72, CELL_HYST = 2;
+
+    public static final double CELL_AIM_ALT_Y = 61.61, CELL_AIM_ALT_X = 67.25;
+
+    public static final double CELL_AIM_OTHER_ALT_X = 46.75, CELL_AIM_OTHER_ALT_Y=58.75;
+
+    // ---- Per-angle feed-forward table (-180 deg to +180 deg, 5 deg step) ----
+    public static final int FF_TABLE_STEP_DEG = 5;
+    public static boolean USE_ANGLE_FF = false;
+    public static double[] FF_TABLE = {
+            0.0, // -180 deg
+            0.0, // -175 deg
+            0.0, // -170 deg
+            0.0, // -165 deg
+            0.0, // -160 deg
+            0.0, // -155 deg
+            0.0, // -150 deg
+            0.0, // -145 deg
+            0.0, // -140 deg
+            0.0, // -135 deg
+            0.0, // -130 deg
+            0.0, // -125 deg
+            0.0, // -120 deg
+            0.0, // -115 deg
+            0.0, // -110 deg
+            0.0, // -105 deg
+            0.0, // -100 deg
+            0.0, //  -95 deg
+            0.0, //  -90 deg
+            0.0, //  -85 deg
+            0.0, //  -80 deg
+            0.0, //  -75 deg
+            0.0, //  -70 deg
+            0.0, //  -65 deg
+            0.0, //  -60 deg
+            0.0, //  -55 deg
+            0.0, //  -50 deg
+            0.0, //  -45 deg
+            0.0, //  -40 deg
+            0.0, //  -35 deg
+            0.0, //  -30 deg
+            0.0, //  -25 deg
+            0.0, //  -20 deg
+            0.0, //  -15 deg
+            0.0, //  -10 deg
+            0.0, //   -5 deg
+            0.0, //    0 deg
+            0.0, //    5 deg
+            0.0, //   10 deg
+            0.0, //   15 deg
+            0.0, //   20 deg
+            0.0, //   25 deg
+            0.0, //   30 deg
+            0.0, //   35 deg
+            0.0, //   40 deg
+            0.0, //   45 deg
+            0.0, //   50 deg
+            0.0, //   55 deg
+            0.0, //   60 deg
+            0.0, //   65 deg
+            0.0, //   70 deg
+            0.0, //   75 deg
+            0.0, //   80 deg
+            0.0, //   85 deg
+            0.0, //   90 deg
+            0.0, //   95 deg
+            0.0, //  100 deg
+            0.0, //  105 deg
+            0.0, //  110 deg
+            0.0, //  115 deg
+            0.0, //  120 deg
+            0.0, //  125 deg
+            0.0, //  130 deg
+            0.0, //  135 deg
+            0.0, //  140 deg
+            0.0, //  145 deg
+            0.0, //  150 deg
+            0.0, //  155 deg
+            0.0, //  160 deg
+            0.0, //  165 deg
+            0.0, //  170 deg
+            0.0, //  175 deg
+            0.0  //  180 deg
+    };
+
 }

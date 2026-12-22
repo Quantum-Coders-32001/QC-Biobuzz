@@ -88,7 +88,7 @@ public abstract class robot extends OpMode {
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
         currentVoltage = voltageSensor.getVoltage();
 
-        // ll = hardwareMap.get(Limelight3A.class, "ll");
+        ll = hardwareMap.get(Limelight3A.class, "limelight");
 
 
        encoderHub = hardwareMap.get(
@@ -151,7 +151,7 @@ public abstract class robot extends OpMode {
 
     }
 
-    private static final double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
+    public static final double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
     private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
     private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 
