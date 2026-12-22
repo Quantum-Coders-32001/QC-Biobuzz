@@ -118,7 +118,7 @@ public class ShooterTunerV2 extends robot {
             transferR.setPower(0);
         }
         if (gamepad2.right_bumper) {
-            transferR.setPower(1);
+            transferR.setPower(0.9);
             transferL.setPower(1);
             gate.setPosition(gateClosedPos);
         }
@@ -180,6 +180,8 @@ public class ShooterTunerV2 extends robot {
             telemetry.addData("power", lastPower);
             telemetry.addData("ready", ready);
             telemetry.addData("battery V", vbat);
+            telemetry.addData("Power", "%.2f", shooter.getPower());
+            telemetry.addData("Volts", "%.2f", voltageSensor.getVoltage());
             telemetry.addData("loop avg ms", avgLoopMs);
             telemetry.addData("characterize", charState == Char.IDLE
                     ? charResult

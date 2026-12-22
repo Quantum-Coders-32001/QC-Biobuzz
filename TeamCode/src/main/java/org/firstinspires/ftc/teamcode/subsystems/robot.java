@@ -1,7 +1,9 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+
 import static org.firstinspires.ftc.teamcode.subsystems.PinpointUtil.resetPosAndIMU;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -14,8 +16,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 
-import java.util.List;
 
+
+@Config
 public abstract class robot extends OpMode {
 
     public  DcMotor fl, fr, bl, br, transferL, transferR;
@@ -151,7 +154,7 @@ public abstract class robot extends OpMode {
 
     }
 
-    public static final double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
+    public static final double kS = 1.1349, kV = 0.004, kP = 0.0007, kShot = 0.0623;
     private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
     private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 
@@ -186,7 +189,7 @@ public abstract class robot extends OpMode {
 
         double error = shooterTarget - shooterVel;
         double power = (kS + kV * shooterTarget) / shooterVbat + kP * error;
-        if (Math.abs(gate.getPosition() - gateOpenPos) < 0.01) power += kShot;
+        if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01) power += kShot;
 
         double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
         shooter.setPower(Range.clip(power, minPower, 1.0));

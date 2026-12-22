@@ -33,7 +33,6 @@ public class distanceShooterTuner extends robot {
         initBot(MANUAL);
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
-        turret.setAiming(Turret.Alliance.BLUE);
         update();
     }
 
@@ -43,10 +42,10 @@ public class distanceShooterTuner extends robot {
 
         double aimX;
         double aimY;
-        if (p.x() > CELL_AIM_OTHER_ALT_X) {
+        if (p.x() > 70.75) {
             aimX = CELL_AIM_OTHER_ALT_X;
             aimY = CELL_AIM_OTHER_ALT_Y;
-        } else if (p.x() < 46.75) {
+        } else if (p.x() < 34.75) {
             aimX = CELL_AIM_ALT_X;
             aimY = CELL_AIM_ALT_Y;
         } else {
@@ -54,32 +53,38 @@ public class distanceShooterTuner extends robot {
             aimY = goalY;
         }
 
-        if (gamepad1.aWasPressed()) {
+        if (gamepad1.bWasPressed()) {
             double dist = Math.hypot(aimX - p.x(), aimY - p.y());
             telemetry.log().add("dist=%s vel=%s", dist, velocity);
         }
 
-        turret.setPose(p);
+        update();
+
         turret.update(p.x(), p.y(), p.heading(), aimX, aimY);
 
         bulkManual();
-        ManualDrive.driveOrHold(
-                follower,
-                -gamepad1.left_stick_y,
-                gamepad1.left_stick_x,
-                gamepad1.right_stick_x
-        );
+        mecDrive();
         currentVelocity = shooter.getVelocity();
+
+        if (gamepad1.dpadUpWasPressed()) {
+            velocity = velocity + 10;
+        }
+        if (gamepad1.dpadDownWasPressed()) {
+            velocity = velocity -10;
+        }
+
+
         setVelocity(velocity);
 
-        if (gamepad2.a) {
+
+        if (gamepad1.a) {
             transferL.setPower(1);
-            transferR.setPower(0.5);
+            transferR.setPower(0.36);
         } else {
             transferL.setPower(0);
             transferR.setPower(0);
         }
-        if (gamepad2.right_bumper) {
+        if (gamepad1.right_bumper) {
             transferR.setPower(1);
             transferL.setPower(1);
             gate.setPosition(gateClosedPos);
@@ -92,7 +97,7 @@ public class distanceShooterTuner extends robot {
         telemetry.addData("Velocity", "%.0f", currentVelocity);
         telemetry.addData("Aim X", "%.2f", aimX);
         telemetry.addData("Aim Y", "%.2f", aimY);
+        telemetry.addData("kShot on", Math.abs(gate.getPosition() - gateClosedPos) < 0.01);
         telemetry.update();
-        update();
     }
 }
