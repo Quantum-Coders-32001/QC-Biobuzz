@@ -98,13 +98,22 @@ public class Turret {
                 TurretConfig.GOAL_Y + goalDy);
     }
 
+    private double angleFF(double deg) {
+        double[] t = TurretConfig.FF_TABLE;
+        double idx = (deg + 180) / FF_TABLE_STEP_DEG;
+        idx = Math.max(0, Math.min(t.length - 1, idx));
+        int lo = (int) idx;
+        int hi = Math.min(lo + 1, t.length - 1);
+        return t[lo] + (t[hi] - t[lo]) * (idx - lo);
+    }
+
     private double pidf(double error) {
         long now = System.nanoTime();
         double dt = (now - lastNanos) / 1e9;
         lastNanos = now;
 
-        double staticFF = Math.signum(error) * TurretConfig.kF;
-
+        double friction = TurretConfig.USE_ANGLE_FF ? angleFF(currentAngleDeg) : TurretConfig.kF;
+        double staticFF = Math.abs(error) > TurretConfig.THRESHOLD ? Math.signum(error) * friction : 0;
         if (firstRun) {
             firstRun = false;
             lastError = error;

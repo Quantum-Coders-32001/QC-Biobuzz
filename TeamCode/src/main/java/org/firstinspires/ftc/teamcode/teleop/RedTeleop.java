@@ -142,11 +142,11 @@ public class RedTeleop extends robot {
     // gate
 
     private void updategate() {
-        if (gamepad2.right_bumper) {
-            gate.setPosition(gateOpenPos);
+        if (gamepad1.right_bumper) {
+            gate.setPosition(gateClosedPos);
         }
         else {
-            gate.setPosition(gateClosedPos);
+            gate.setPosition(gateOpenPos);
         }
 
     }
@@ -154,7 +154,7 @@ public class RedTeleop extends robot {
     // transfer/intake
     private void updateTransfer() {
         double power;
-        if (gamepad2.a) {
+        if (gamepad1.b) {
             power = 1;
         } else if (gamepad2.x) {
             power = -0.5;
