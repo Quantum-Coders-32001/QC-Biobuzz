@@ -48,9 +48,9 @@ public class TurretConfig {
     public static final double CELL_HIGH_Y = 89.67, CELL_LOW_Y = 51.43;
     public static final double CELL_SWITCH_Y = 72, CELL_HYST = 2;
 
-    public static final double CELL_AIM_ALT_Y = 61.61, CELL_AIM_ALT_X = 65.25;
+    public static final double CELL_AIM_ALT_Y = 56.96, CELL_AIM_ALT_X = 57.55;
 
-    public static final double CELL_AIM_OTHER_ALT_X = 46.75, CELL_AIM_OTHER_ALT_Y=58.75;
+    public static final double CELL_AIM_OTHER_ALT_X = 57.55, CELL_AIM_OTHER_ALT_Y=56.96;
 
     // ---- Per-angle feed-forward table (-180 deg to +180 deg, 5 deg step) ----
     public static final int FF_TABLE_STEP_DEG = 5;

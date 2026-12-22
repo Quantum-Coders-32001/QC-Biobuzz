@@ -14,11 +14,11 @@ import org.firstinspires.ftc.teamcode.subsystems.robot;
 public class ShooterTunerV2 extends robot {
 
     // ---- controller gains (kS, kV in VOLTS; kP in power per tick/sec) ----
-    public static double kS = 1.1349, kV = 0.004, kP = 0.0006, kShot = 0.055;
-    public static double TARGET_VELOCITY = 2150;           // ticks/sec
+    public static double kS = 0.788, kV = 0.004320, kP = 0.0006;
+    public static double TARGET_VELOCITY = 2175;           // ticks/sec
 
     // ---- readiness / braking ----
-    public static double TOLERANCE = 40;                   // ticks/sec to become ready
+    public static double TOLERANCE = 75;                   // ticks/sec to become ready (also the shot boost while feeding)
     public static double READY_EXIT_MULT = 1.5;            // leave ready at TOLERANCE * this (1 = no hysteresis)
     public static double BRAKE_THRESHOLD = 100;            // only brake if this far above target
     public static double MAX_BRAKE = 0.3;
@@ -118,7 +118,7 @@ public class ShooterTunerV2 extends robot {
             transferR.setPower(0);
         }
         if (gamepad2.right_bumper) {
-            transferR.setPower(0.9);
+            transferR.setPower(1);
             transferL.setPower(1);
             gate.setPosition(gateClosedPos);
         }
@@ -151,17 +151,22 @@ public class ShooterTunerV2 extends robot {
         else if (ready) ready = absErr < TOLERANCE * READY_EXIT_MULT;
         else ready = absErr < TOLERANCE;
 
-        // ---- shooter power ----
+        // ---- shooter power (same logic as robot.updateShooter) ----
         double power;
         if (charState != Char.IDLE) {
             power = runCharacterization();
         } else if (targetVel <= 0) {
             power = 0;
+        } else if (bumper && vel < targetVel) {
+            // feeding: full power the moment the wheel falls below the real target
+            power = 1.0;
         } else {
-            double error = targetVel - vel;
-            double ff = (kS + kV * targetVel) / vbat;
+            // feeding: PIDF aimed TOLERANCE above the target (ahead of the dip);
+            // not feeding: PIDF at the target
+            double goal = bumper ? targetVel + TOLERANCE : targetVel;
+            double error = goal - vel;
+            double ff = (kS + kV * goal) / vbat;
             power = ff + kP * error;
-            if (bumper) power += kShot;   // on for the whole hold, so it doesn't drop out mid-dip
             double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
             power = Range.clip(power, minPower, 1.0);
         }
@@ -183,6 +188,10 @@ public class ShooterTunerV2 extends robot {
             telemetry.addData("Power", "%.2f", shooter.getPower());
             telemetry.addData("Volts", "%.2f", voltageSensor.getVoltage());
             telemetry.addData("loop avg ms", avgLoopMs);
+            telemetry.addData("burst dips", dips);
+            telemetry.addData("burst worst dip velocity",
+                    worstDipMin == Double.MAX_VALUE ? "none" : String.format("%.0f", worstDipMin));
+            telemetry.addData("burst worst recovery ms", "%.0f", worstRecoveryMs);
             telemetry.addData("characterize", charState == Char.IDLE
                     ? charResult
                     : "step " + (charStep + 1) + "/" + CHAR_STEPS + " " + charState);

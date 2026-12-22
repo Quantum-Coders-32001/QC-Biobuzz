@@ -16,8 +16,6 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 
-
-
 @Config
 public abstract class robot extends OpMode {
 
@@ -33,15 +31,14 @@ public abstract class robot extends OpMode {
     public  double gateClosedPos = 0.47;
     public  double gateOpenPos = 0.3;
 
-    public double currentVoltage = 13.35;
+
+    public double currentVoltage = 13;
 
     public static int AUTO = 1;
 
     public static int MANUAL = 67;
 
     public Limelight3A ll;
-
-
 
 
     public void initBot(int AUTO) {
@@ -67,6 +64,7 @@ public abstract class robot extends OpMode {
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
+
         transferL = hardwareMap.get(DcMotor.class, "lt");
         transferR = hardwareMap.get(DcMotor.class, "rt");
         transferL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -80,12 +78,8 @@ public abstract class robot extends OpMode {
         gate.setPosition(gateClosedPos);
 
 
-
         rflwr = hardwareMap.get(Servo.class,"rflwr");
         rflwr.setDirection(Servo.Direction.REVERSE);
-
-
-
 
 
         voltageSensor = hardwareMap.voltageSensor.iterator().next();
@@ -94,14 +88,15 @@ public abstract class robot extends OpMode {
         ll = hardwareMap.get(Limelight3A.class, "limelight");
 
 
-       encoderHub = hardwareMap.get(
+        encoderHub = hardwareMap.get(
                 LynxModule.class, "Expansion Hub 2"
         );
 
 
         if (AUTO == 1) {
-                encoderHub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
+            encoderHub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
+
         else {
             encoderHub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
 
@@ -134,6 +129,7 @@ public abstract class robot extends OpMode {
         // This ensures all the powers maintain the same ratio,
         // but only if at least one is out of the range [-1, 1]
         double denominator = Math.max(Math.abs(y) + Math.abs(x) + Math.abs(rx), 1);
+
         // Left side strafe sign flipped vs the example: the left front/back motors are swapped
         // on this robot, so strafing was spinning the left wheels the wrong way. reyansh btw
         double frontLeftPower = (y + x + rx) / denominator;
@@ -154,8 +150,54 @@ public abstract class robot extends OpMode {
 
     }
 
-    public static final double kS = 1.1349, kV = 0.004, kP = 0.0007, kShot = 0.0623;
-    private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
+    // ---------------- physics shot model (with drag) ----------------
+    // not final, so they can be edited in FTC Dashboard
+    public static double THETA_DEG = 75;          // launch angle from horizontal
+    public static double H = 48.3;                // target height minus exit height, inches
+    public static double R = 1.417;               // flywheel radius, inches
+    public static double TPR = 28.0 * 30 / 22;    // motor ticks per flywheel rev
+    public static double EFF = 0.45;              // ball speed / wheel speed, TUNE THIS
+    public static double CD = 0.5;                // drag coefficient, a guess
+    public static double MASS = 0.0249;           // kg (pollen)
+    public static double BALL_DIAM = 2.8;         // inches (pollen)
+
+    // height of the ball (inches above exit) after travelling d inches, -1 if it falls short
+    private static double heightAt(double speed, double d) {
+        double theta = Math.toRadians(THETA_DEG);
+        double radiusM = BALL_DIAM * 0.0254 / 2;
+        // drag per inch travelled; 1.2 = air density in kg/m^3
+        double k = 0.5 * 1.2 * CD * Math.PI * radiusM * radiusM / MASS * 0.0254;
+
+        double x = 0, y = 0, dt = 0.005;
+        double vx = speed * Math.cos(theta), vy = speed * Math.sin(theta);
+
+        while (x < d) {
+            double s = Math.hypot(vx, vy);
+            double oldX = x, oldY = y;
+            vx -= k * s * vx * dt;
+            vy -= (386.1 + k * s * vy) * dt;
+            x += vx * dt;
+            y += vy * dt;
+            if (y < 0 && vy < 0) return -1;
+            if (x >= d) return oldY + (y - oldY) * (d - oldX) / (x - oldX);
+        }
+        return y;
+    }
+
+    // distance to the aim point in inches -> shooter target in ticks/s
+    public static double velocityFromPhysics(double d) {
+        double low = 100, high = 600; // ball speed, in/s
+        for (int i = 0; i < 20; i++) {
+            double mid = (low + high) / 2;
+            if (heightAt(mid, d) < H) low = mid;
+            else high = mid;
+        }
+        return high / EFF / (2 * Math.PI * R) * TPR;
+    }
+
+    // ---------------- shooter control ----------------
+    public static final double kS = 2.107, kV = 0.004671, kP = 0.01, kShot = 0.0623;
+    private static final double TOLERANCE = 80, READY_EXIT_MULT = 1.5;
     private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 
     private double shooterTarget = 0, shooterVbat = 12, shooterVel = 0;
@@ -166,6 +208,7 @@ public abstract class robot extends OpMode {
     public void setFeeding(boolean feeding) { shooterFeeding = feeding; }
 
     // call ONCE per loop
+
     public void update() {
         updateShooter();
         turret.update();
@@ -187,13 +230,22 @@ public abstract class robot extends OpMode {
             return;
         }
 
+        // feeding (gate at the shot position): bang-bang, full power below target minus the
+        // deadband, off once there
+        if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01) {
+            shooter.setPower(shooterVel < shooterTarget - TOLERANCE ? 1.0 : 0.0);
+            return;
+        }
+
+        // not feeding: PIDF (voltage-compensated feedforward + P)
         double error = shooterTarget - shooterVel;
         double power = (kS + kV * shooterTarget) / shooterVbat + kP * error;
-        if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01) power += kShot;
+
 
         double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
         shooter.setPower(Range.clip(power, minPower, 1.0));
     }
 
     public boolean isReady() { return shooterReady; }
-    public double getShooterVelocity() { return shooterVel; } }
+    public double getShooterVelocity() { return shooterVel; }
+}
