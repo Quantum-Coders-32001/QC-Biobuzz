@@ -21,9 +21,11 @@ import com.qualcomm.robotcore.util.Range;
 @Config
 public abstract class robot extends OpMode {
 
+    public shooter shooterSubsystem;
+
     public  DcMotor fl, fr, bl, br, transferL, transferR;
     public  DcMotorEx shooter;
-    public  Servo rflwr, lflwr, gate;
+    public  Servo rflwr, gate;
     public  VoltageSensor voltageSensor;
 
     private LynxModule encoderHub;
@@ -64,8 +66,11 @@ public abstract class robot extends OpMode {
 
 
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+
+        shooterSubsystem = new shooter(shooter);
+
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         transferL = hardwareMap.get(DcMotor.class, "lt");
         transferR = hardwareMap.get(DcMotor.class, "rt");
@@ -112,9 +117,7 @@ public abstract class robot extends OpMode {
 
 
     public double rflwr_down = 0.2;
-    public double lflwr_down = 0.2;
     public double rflwr_up = 0.7;
-    public double lflwr_up = 0.7;
 
     public void mecDrive() {
         double y = -gamepad1.left_stick_y;
@@ -153,47 +156,4 @@ public abstract class robot extends OpMode {
         encoderHub.clearBulkCache();
 
     }
-
-    public static final double kS = 1.1349, kV = 0.004, kP = 0.0007, kShot = 0.0623;
-    private static final double TOLERANCE = 40, READY_EXIT_MULT = 1.5;
-    private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
-
-    private double shooterTarget = 0, shooterVbat = 12, shooterVel = 0;
-    private boolean shooterFeeding = false, shooterReady = false;
-    private final ElapsedTime shooterVoltageTimer = new ElapsedTime();
-
-    public void setVelocity(double target) { shooterTarget = target; }
-    public void setFeeding(boolean feeding) { shooterFeeding = feeding; }
-
-    // call ONCE per loop
-    public void update() {
-        updateShooter();
-        turret.update();
-    }
-
-    private void updateShooter() {
-        if (shooterVoltageTimer.milliseconds() > 500) {
-            shooterVbat = Math.max(voltageSensor.getVoltage(), 6.0);
-            shooterVoltageTimer.reset();
-        }
-        shooterVel = shooter.getVelocity();
-
-        double absErr = Math.abs(shooterTarget - shooterVel);
-        shooterReady = shooterTarget > 0
-                && absErr < (shooterReady ? TOLERANCE * READY_EXIT_MULT : TOLERANCE);
-
-        if (shooterTarget <= 0) {
-            shooter.setPower(0);
-            return;
-        }
-
-        double error = shooterTarget - shooterVel;
-        double power = (kS + kV * shooterTarget) / shooterVbat + kP * error;
-        if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01) power += kShot;
-
-        double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
-        shooter.setPower(Range.clip(power, minPower, 1.0));
-    }
-
-    public boolean isReady() { return shooterReady; }
-    public double getShooterVelocity() { return shooterVel; } }
+}

@@ -60,185 +60,241 @@ public class PoseFuser {
     }
 
     private final Limelight3A ll;
-    private double ox = 0, oy = 0, P = 4.0;   // offset (in) + variance (in^2)
 
-    // history ring buffer: time, odom x/y/heading, turret deg, filter offset
-    private static final int N = 128;
-    private final long[] ht = new long[N];
-    private final double[] hx = new double[N], hy = new double[N], hh = new double[N], hth = new double[N];
-    private final double[] hox = new double[N], hoy = new double[N];
-    private int head = 0, count = 0;
+    // Correction added to the odometry position, in inches.
+    private double offsetX = 0;
+    private double offsetY = 0;
+    private double variance = 4.0;
 
-    private long lastNs = 0;
-    private double lastResultTs = Double.NaN;
+    // Keep old poses so a delayed camera frame can use the pose at capture time.
+    private static final int HISTORY_SIZE = 128;
+    private final PoseSample[] history = new PoseSample[HISTORY_SIZE];
+    private int nextSample = 0;
+    private int sampleCount = 0;
+
+    private static class PoseSample {
+        long time;
+        double x, y, heading, turretDegrees;
+        double offsetX, offsetY;
+
+        PoseSample(long time, Pose pose, double turretDegrees, double offsetX, double offsetY) {
+            this.time = time;
+            x = pose.x();
+            y = pose.y();
+            heading = pose.heading();
+            this.turretDegrees = turretDegrees;
+            this.offsetX = offsetX;
+            this.offsetY = offsetY;
+        }
+    }
+
+    private long lastTime = 0;
     private double lastX, lastY;
-    private double lastTh = Double.NaN;
-    private long lastThNs = 0;
+    private double lastTurretDegrees = Double.NaN;
+    private long lastTurretTime = 0;
     private double turretDps = 0;
-
-    // tip detection state
+    private double lastFrameTime = Double.NaN;
 
     private boolean tipDetection = false;
-
-    /** Auto only. */
-    public void setTipDetection(boolean on) {
-        tipDetection = on;
-        if (!on) resetTip();
-    }
-    private Boolean trackHigh = null;   // null = any tag, true = y>72 cell, false = y<72 cell
+    private Boolean trackHigh = null;
     private boolean tipped = false;
-    private int tipCount = 0, accepted = 0;
-    private long convergedNs = 0;
-    public double lastTipResidualIn = Double.NaN;
+    private int tipCount = 0;
+    private int accepted = 0;
+    private long convergedTime = 0;
 
+    public double lastTipResidualIn = Double.NaN;
     public double lastInnovationIn = Double.NaN;
     public boolean lastAccepted = false;
 
     private int minTagId = Integer.MIN_VALUE;
     private int maxTagId = Integer.MAX_VALUE;
 
-    public void setAllowedTagRange(int minId, int maxId) {
-        this.minTagId = minId;
-        this.maxTagId = maxId;
+    public PoseFuser(Limelight3A ll) {
+        this.ll = ll;
     }
 
-    public PoseFuser(Limelight3A ll) { this.ll = ll; }
+    public void setAllowedTagRange(int minId, int maxId) {
+        minTagId = minId;
+        maxTagId = maxId;
+    }
 
-    /** Call once per loop. turretDeg = Turret.getCurrentAngleDeg() (positive = clockwise). */
-    public Pose update(Pose odom, double turretDeg) {
+    /** Call once per loop. Turret angle is clockwise-positive, in degrees. */
+    public Pose update(Pose odom, double turretDegrees) {
         long now = System.nanoTime();
-        push(now, odom, turretDeg);
+        savePose(now, odom, turretDegrees);
+        updateTurretSpeed(now, turretDegrees);
+        updateVariance(now, odom);
 
-        if (!Double.isNaN(lastTh)) {
-            double dt = (now - lastThNs) / 1e9;
-            if (dt > 1e-4) turretDps = Math.abs(turretDeg - lastTh) / dt;
-        }
-        lastTh = turretDeg;
-        lastThNs = now;
+        readVision(now);
 
-        if (lastNs != 0) {
-            double dt = (now - lastNs) / 1e9;
-            P += Q_PER_SEC * dt + Q_PER_IN * Math.hypot(odom.x() - lastX, odom.y() - lastY);
+        return new Pose(odom.x() + offsetX, odom.y() + offsetY, odom.heading());
+    }
+
+    private void updateTurretSpeed(long now, double turretDegrees) {
+        if (!Double.isNaN(lastTurretDegrees)) {
+            double seconds = (now - lastTurretTime) / 1e9;
+            if (seconds > 1e-4) {
+                turretDps = Math.abs(turretDegrees - lastTurretDegrees) / seconds;
+            }
         }
-        lastNs = now;
+        lastTurretDegrees = turretDegrees;
+        lastTurretTime = now;
+    }
+
+    private void updateVariance(long now, Pose odom) {
+        if (lastTime != 0) {
+            double seconds = (now - lastTime) / 1e9;
+            double distance = Math.hypot(odom.x() - lastX, odom.y() - lastY);
+            variance += Q_PER_SEC * seconds + Q_PER_IN * distance;
+        }
+        lastTime = now;
         lastX = odom.x();
         lastY = odom.y();
-
-        measure(now);
-        return new Pose(odom.x() + ox, odom.y() + oy, odom.heading());
     }
 
-    private void measure(long now) {
+    private void readVision(long now) {
         lastAccepted = false;
         if (ll == null || turretDps > MAX_TURRET_DPS) return;
 
-        LLResult r = ll.getLatestResult();
-        if (r == null || !r.isValid()) return;
+        LLResult result = ll.getLatestResult();
+        if (result == null || !result.isValid()) return;
 
-        double ts = r.getTimestamp();
-        if (ts == lastResultTs) return;                 // same frame as last loop
-        double ageMs = r.getStaleness() + r.getCaptureLatency() + r.getTargetingLatency();
+        double frameTime = result.getTimestamp();
+        if (frameTime == lastFrameTime) return;
+
+        double ageMs = result.getStaleness() + result.getCaptureLatency() + result.getTargetingLatency();
         if (ageMs > MAX_AGE_MS) return;
-        lastResultTs = ts;
+        lastFrameTime = frameTime;
 
-        long capNs = now - (long) (ageMs * 1e6);
-        int i = nearest(capNs);
-        if (i < 0) return;
-        double h = hh[i], th = Math.toRadians(hth[i]);
+        long captureTime = now - (long) (ageMs * 1e6);
+        PoseSample pose = nearestPose(captureTime);
+        if (pose == null) return;
 
-        List<LLResultTypes.FiducialResult> fr = r.getFiducialResults();
-        if (fr == null) return;
+        List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+        if (tags == null) return;
 
-        double phi = h - th;                             // turret is clockwise-positive
-        double cf = Math.cos(phi), sf = Math.sin(phi);   // camera forward
-        double lx = -sf, ly = cf;                        // camera left
-        double ch = Math.cos(h), sh = Math.sin(h);
+        // Camera direction in field coordinates.
+        double cameraHeading = pose.heading - Math.toRadians(pose.turretDegrees);
+        double forwardX = Math.cos(cameraHeading);
+        double forwardY = Math.sin(cameraHeading);
+        double leftX = -forwardY;
+        double leftY = forwardX;
+        double robotForwardX = Math.cos(pose.heading);
+        double robotForwardY = Math.sin(pose.heading);
 
-        // expected camera position from odom + LAGGED offset (the live offset absorbs a slow tip)
-        int li = nearest(capNs - (long) (TIP_LAG_MS * 1e6));
-        double camEx = hx[i] + hox[li] + (TurretConfig.MOUNT_OFFSET_X * ch - TurretConfig.MOUNT_OFFSET_Y * sh)
-                + CAM_FWD_IN * cf + CAM_LEFT_IN * lx;
-        double camEy = hy[i] + hoy[li] + (TurretConfig.MOUNT_OFFSET_X * sh + TurretConfig.MOUNT_OFFSET_Y * ch)
-                + CAM_FWD_IN * sf + CAM_LEFT_IN * ly;
+        // Compare tag distance against a position using the older correction.
+        PoseSample oldPose = nearestPose(captureTime - (long) (TIP_LAG_MS * 1e6));
+        double cameraX = pose.x + oldPose.offsetX
+                + TurretConfig.MOUNT_OFFSET_X * robotForwardX - TurretConfig.MOUNT_OFFSET_Y * robotForwardY
+                + CAM_FWD_IN * forwardX + CAM_LEFT_IN * leftX;
+        double cameraY = pose.y + oldPose.offsetY
+                + TurretConfig.MOUNT_OFFSET_X * robotForwardY + TurretConfig.MOUNT_OFFSET_Y * robotForwardX
+                + CAM_FWD_IN * forwardY + CAM_LEFT_IN * leftY;
 
-        double sx = 0, sy = 0, sw = 0, resSum = 0;
-        int resN = 0;
-        for (LLResultTypes.FiducialResult f : fr) {
-            int id = f.getFiducialId();
+        double sumX = 0;
+        double sumY = 0;
+        double totalWeight = 0;
+        double distanceError = 0;
+        int trackedTags = 0;
+
+        for (LLResultTypes.FiducialResult tagResult : tags) {
+            int id = tagResult.getFiducialId();
             if (id < minTagId || id > maxTagId) continue;
             double[] tag = TAGS.get(id);
             if (tag == null) continue;
-            Pose3D tp;
-            try { tp = f.getTargetPoseRobotSpace(); } catch (RuntimeException e) { continue; }
-            if (tp == null) continue;
-            Position p = tp.getPosition().toUnit(DistanceUnit.INCH);   // x fwd, y RIGHT
-            double d = Math.hypot(p.x, p.y);
-            if (d > MAX_TAG_DIST_IN) continue;
 
-            boolean tracked = isTracked(tag);
-            if (tracked) {
-                resSum += d - Math.hypot(tag[0] - camEx, tag[1] - camEy);
-                resN++;
-                if (tipped || tipCount > 0) continue;    // a tipping cell must not drag the pose
+            Pose3D targetPose;
+            try {
+                targetPose = tagResult.getTargetPoseRobotSpace();
+            } catch (RuntimeException e) {
+                continue;
+            }
+            if (targetPose == null) continue;
+
+            Position position = targetPose.getPosition().toUnit(DistanceUnit.INCH);
+            double distance = Math.hypot(position.x, position.y);
+            if (distance > MAX_TAG_DIST_IN) continue;
+
+            if (isTracked(tag)) {
+                distanceError += distance - Math.hypot(tag[0] - cameraX, tag[1] - cameraY);
+                trackedTags++;
+                if (tipped || tipCount > 0) continue;
             }
 
-            double pl = -p.y;                                          // left-positive
-            double camX = tag[0] - p.x * cf - pl * lx;
-            double camY = tag[1] - p.x * sf - pl * ly;
-            double pivX = camX - CAM_FWD_IN * cf - CAM_LEFT_IN * lx;
-            double pivY = camY - CAM_FWD_IN * sf - CAM_LEFT_IN * ly;
-            double rx = pivX - (TurretConfig.MOUNT_OFFSET_X * ch - TurretConfig.MOUNT_OFFSET_Y * sh);
-            double ry = pivY - (TurretConfig.MOUNT_OFFSET_X * sh + TurretConfig.MOUNT_OFFSET_Y * ch);
+            // Convert the observed tag position into an estimated robot position.
+            double tagLeft = -position.y;
+            double estimatedCameraX = tag[0] - position.x * forwardX - tagLeft * leftX;
+            double estimatedCameraY = tag[1] - position.x * forwardY - tagLeft * leftY;
+            double pivotX = estimatedCameraX - CAM_FWD_IN * forwardX - CAM_LEFT_IN * leftX;
+            double pivotY = estimatedCameraY - CAM_FWD_IN * forwardY - CAM_LEFT_IN * leftY;
+            double robotX = pivotX - (TurretConfig.MOUNT_OFFSET_X * robotForwardX
+                    - TurretConfig.MOUNT_OFFSET_Y * robotForwardY);
+            double robotY = pivotY - (TurretConfig.MOUNT_OFFSET_X * robotForwardY
+                    + TurretConfig.MOUNT_OFFSET_Y * robotForwardX);
 
-            double w = 1.0 / (R_BASE + R_PER_IN2 * d * d);
-            sx += w * rx;
-            sy += w * ry;
-            sw += w;
+            // Closer tags get more weight.
+            double weight = 1.0 / (R_BASE + R_PER_IN2 * distance * distance);
+            sumX += weight * robotX;
+            sumY += weight * robotY;
+            totalWeight += weight;
         }
 
-        // ---- tip detection ----
-        if (!tipped && resN > 0 && convergedNs != 0 && now - convergedNs > TIP_LAG_MS * 1e6) {
-            double rAvg = resSum / resN;                 // + = tag farther than expected
-            lastTipResidualIn = rAvg;
-            if (Math.abs(rAvg) > TIP_THRESHOLD_IN) {
-                if (++tipCount >= TIP_FRAMES) tipped = true;
-            } else {
-                tipCount = 0;
-            }
-        }
+        checkTip(now, distanceError, trackedTags);
 
-        if (sw == 0) return;
+        if (totalWeight == 0) return;
+        double measuredX = sumX / totalWeight;
+        double measuredY = sumY / totalWeight;
+        double measurementVariance = 1.0 / totalWeight;
+        correctOffset(now, pose, measuredX, measuredY, measurementVariance);
+    }
 
-        double R = 1.0 / sw;
-        double zx = sx / sw - hx[i], zy = sy / sw - hy[i];   // measured offset
-        double ix = zx - ox, iy = zy - oy;                    // innovation
-        double innov = Math.hypot(ix, iy);
-        lastInnovationIn = innov;
+    private void correctOffset(long now, PoseSample pose, double measuredX, double measuredY,
+                               double measurementVariance) {
+        double errorX = measuredX - pose.x - offsetX;
+        double errorY = measuredY - pose.y - offsetY;
+        double error = Math.hypot(errorX, errorY);
+        lastInnovationIn = error;
 
-        double gate = Math.max(GATE_MIN_IN, GATE_SIGMA * Math.sqrt(P + R));
-        if (innov > gate) return;
+        // Reject measurements that disagree too much with the current estimate.
+        double gate = Math.max(GATE_MIN_IN, GATE_SIGMA * Math.sqrt(variance + measurementVariance));
+        if (error > gate) return;
 
-        double K = P / (P + R);
-        ox += K * ix;
-        oy += K * iy;
-        P *= (1 - K);
+        double gain = variance / (variance + measurementVariance);
+        offsetX += gain * errorX;
+        offsetY += gain * errorY;
+        variance *= (1 - gain);
         lastAccepted = true;
-        if (++accepted == TIP_MIN_UPDATES) convergedNs = now;
+        if (++accepted == TIP_MIN_UPDATES) convergedTime = now;
     }
 
-    private void push(long t, Pose o, double th) {
-        ht[head] = t; hx[head] = o.x(); hy[head] = o.y(); hh[head] = o.heading(); hth[head] = th;
-        hox[head] = ox; hoy[head] = oy;
-        head = (head + 1) % N;
-        count = Math.min(count + 1, N);
+    private void checkTip(long now, double distanceError, int trackedTags) {
+        if (tipped || trackedTags == 0 || convergedTime == 0
+                || now - convergedTime <= TIP_LAG_MS * 1e6) return;
+
+        double averageError = distanceError / trackedTags;
+        lastTipResidualIn = averageError;
+        if (Math.abs(averageError) > TIP_THRESHOLD_IN) {
+            if (++tipCount >= TIP_FRAMES) tipped = true;
+        } else {
+            tipCount = 0;
+        }
     }
 
-    private int nearest(long t) {
-        int best = -1;
-        long bd = Long.MAX_VALUE;
-        for (int k = 0; k < count; k++) {
-            long d = Math.abs(ht[k] - t);
-            if (d < bd) { bd = d; best = k; }
+    private void savePose(long now, Pose pose, double turretDegrees) {
+        history[nextSample] = new PoseSample(now, pose, turretDegrees, offsetX, offsetY);
+        nextSample = (nextSample + 1) % HISTORY_SIZE;
+        sampleCount = Math.min(sampleCount + 1, HISTORY_SIZE);
+    }
+
+    private PoseSample nearestPose(long time) {
+        PoseSample best = null;
+        long bestDifference = Long.MAX_VALUE;
+        for (int i = 0; i < sampleCount; i++) {
+            long difference = Math.abs(history[i].time - time);
+            if (difference < bestDifference) {
+                best = history[i];
+                bestDifference = difference;
+            }
         }
         return best;
     }
@@ -247,15 +303,28 @@ public class PoseFuser {
         return trackHigh == null || (tag[1] > 72) == trackHigh;
     }
 
-    /** true = the y>72 cell, false = the y<72 cell, null = any visible tag. */
-    public void setTrackedCell(Boolean high) { trackHigh = high; }
+    /** True = y > 72 cell, false = y < 72 cell, null = any visible tag. */
+    public void setTrackedCell(Boolean high) {
+        trackHigh = high;
+    }
 
-    public boolean isTipped() { return tipped; }
+    public void setTipDetection(boolean on) {
+        tipDetection = on;
+        if (!on) resetTip();
+    }
 
-    public void resetTip() { tipped = false; tipCount = 0; lastTipResidualIn = Double.NaN; }
+    public boolean isTipped() {
+        return tipped;
+    }
 
-    public double getOffsetX() { return ox; }
-    public double getOffsetY() { return oy; }
-    public double getStdDevIn() { return Math.sqrt(P); }
+    public void resetTip() {
+        tipped = false;
+        tipCount = 0;
+        lastTipResidualIn = Double.NaN;
+    }
+
+    public double getOffsetX() { return offsetX; }
+    public double getOffsetY() { return offsetY; }
+    public double getStdDevIn() { return Math.sqrt(variance); }
     public double getTurretDps() { return turretDps; }
 }
