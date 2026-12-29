@@ -111,14 +111,14 @@ public class ShooterTunerV2 extends robot {
 
         if (gamepad2.a) {
             transferL.setPower(1);
-            transferR.setPower(0.5);
+            transferR.setPower(1);
         }
         else {
             transferL.setPower(0);
             transferR.setPower(0);
         }
         if (gamepad2.right_bumper) {
-            transferR.setPower(1);
+            transferR.setPower(0.9);
             transferL.setPower(1);
             gate.setPosition(gateClosedPos);
         }

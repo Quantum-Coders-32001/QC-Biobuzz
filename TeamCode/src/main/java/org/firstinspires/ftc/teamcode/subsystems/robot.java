@@ -156,7 +156,7 @@ public abstract class robot extends OpMode {
     public static double H = 48.3;                // target height minus exit height, inches
     public static double R = 1.417;               // flywheel radius, inches
     public static double TPR = 28.0 * 30 / 22;    // motor ticks per flywheel rev
-    public static double EFF = 0.45;              // ball speed / wheel speed, TUNE THIS
+    public static double EFF = 0.56;              // ball speed / wheel speed, TUNE THIS
     public static double CD = 0.5;                // drag coefficient, a guess
     public static double MASS = 0.0249;           // kg (pollen)
     public static double BALL_DIAM = 2.8;         // inches (pollen)
@@ -196,8 +196,8 @@ public abstract class robot extends OpMode {
     }
 
     // ---------------- shooter control ----------------
-    public static final double kS = 2.107, kV = 0.004671, kP = 0.01, kShot = 0.0623;
-    private static final double TOLERANCE = 80, READY_EXIT_MULT = 1.5;
+    public static final double kS = 1.867, kV = 0.0043405156322424, kP = 0.02, kShot = 0.0623;
+    private static final double TOLERANCE = 75, READY_EXIT_MULT = 1.5;
     private static final double BRAKE_THRESHOLD = 100, MAX_BRAKE = 0.3;
 
     private double shooterTarget = 0, shooterVbat = 12, shooterVel = 0;
@@ -230,14 +230,13 @@ public abstract class robot extends OpMode {
             return;
         }
 
-        // feeding (gate at the shot position): bang-bang, full power below target minus the
-        // deadband, off once there
-        if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01) {
-            shooter.setPower(shooterVel < shooterTarget - TOLERANCE ? 1.0 : 0.0);
+        // feeding: full power whenever below target, otherwise fall through to PIDF
+       if (Math.abs(gate.getPosition() - gateClosedPos) < 0.01 && shooterVel < shooterTarget) {
+            shooter.setPower(1.0);
             return;
         }
 
-        // not feeding: PIDF (voltage-compensated feedforward + P)
+        // otherwise: PIDF (voltage-compensated feedforward + P)
         double error = shooterTarget - shooterVel;
         double power = (kS + kV * shooterTarget) / shooterVbat + kP * error;
 
