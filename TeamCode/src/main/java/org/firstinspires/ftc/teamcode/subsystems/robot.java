@@ -32,8 +32,8 @@ public abstract class robot extends OpMode {
 
     public  Turret turret;
 
-    public  double gateClosedPos = 0.3;
-    public  double gateOpenPos = 0.47;
+    public static double gateClosedPos = 0.3;
+    public static double gateOpenPos = 0.47;
 
     public double currentVoltage = 13.35;
 
@@ -67,7 +67,7 @@ public abstract class robot extends OpMode {
 
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
 
-        shooterSubsystem = new shooter(shooter);
+        shooterSubsystem = new shooter(shooter, gate);
 
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -136,7 +136,7 @@ public abstract class robot extends OpMode {
 
         shooter = hardwareMap.get(DcMotorEx.class, "shooter");
 
-        shooterSubsystem = new shooter(shooter);
+        shooterSubsystem = new shooter(shooter, gate);
 
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);

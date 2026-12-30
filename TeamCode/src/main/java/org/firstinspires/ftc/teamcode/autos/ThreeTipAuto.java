@@ -1,22 +1,30 @@
 package org.firstinspires.ftc.teamcode.autos;
 
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
+import org.firstinspires.ftc.teamcode.subsystems.ivyCommands;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
 import dev.anygeneric.blazeftc.BlazeDummyPlug;
 import dev.anygeneric.blazeftc.Hub;
 import dev.anygeneric.blazeftc_pedro.Pedro3SingleDataLocalizer;
-
+@Autonomous(name = "misery autonomous ")
 public class ThreeTipAuto extends robot {
+
+    private ivyCommands bobot;
 
     private Follower follower;
 
@@ -80,6 +88,7 @@ public class ThreeTipAuto extends robot {
         BlazeDummyPlug.engageMotorAccel(hardwareMap);
         BlazeDummyPlug.engageServoAccel(hardwareMap);
         initBotinAuto();
+        bobot = new ivyCommands(shooterSubsystem, gate, transferL,transferR);
         follower = Constants.create(hardwareMap);
 
         Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> {
@@ -91,11 +100,10 @@ public class ThreeTipAuto extends robot {
                 Hub.ExHub,
                 1,
                 () -> {
-                    // Fresh Expansion Hub bulk data is available here.
                     return kotlin.Unit.INSTANCE;
                 }
         );
-        turret.setAiming(Turret.Alliance.BLUE);
+        turret.setAlliance(Turret.Alliance.RED, ll);
         Scheduler.reset();
         follower.setPose(start);
     }
@@ -103,17 +111,35 @@ public class ThreeTipAuto extends robot {
     @Override
     public void start() {
         BlazeDummyPlug.INSTANCE.run(0);
+        schedule(autoRoutine());
     }
 
     @Override
     public void loop() {
-        turret.setPose(follower.pose());
-        turret.startAiming();
         turret.update(follower);
+        shooterSubsystem.update(follower.pose(), turret);
     }
 
     @Override
     public void stop() {
         BlazeDummyPlug.closeBlazeFTC();
     }
+
+    private Command autoRoutine() {
+        return sequential(
+                bobot.shoot(),
+                sequential(
+                        follow(follower, intakeGarden()),
+                        bobot.intake(1000)
+                ),
+                follow(follower, goTo1stFlower()),
+                follow(follower, intake1stFlower()),
+                follow(follower, goToPreload()),
+                follow(follower, goToShoot()),
+                follow(follower, goTo2ndFlower()),
+                follow(follower, goToShoot2()),
+                follow(follower, park())
+        );
+    }
+
 }

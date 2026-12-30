@@ -7,6 +7,9 @@ import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OT
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_Y;
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.sotmOn;
 
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.canvas.Canvas;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.lynx.LynxModule;
@@ -102,7 +105,6 @@ public class RedTeleop extends robot {
         bulkManual();
         follower.update();
         pose = follower.pose();
-
         loopTimer.update();
         updateTurret();
         updateFlower();
@@ -118,15 +120,6 @@ public class RedTeleop extends robot {
         stopAll();
     }
 
-    private void updateTargetVelocity() {
-        if (gamepad2.dpadUpWasPressed()) {
-            targetVelocity += velocityStepTps;
-        }
-        if (gamepad2.dpadDownWasPressed()) {
-            targetVelocity -= velocityStepTps;
-        }
-        if (targetVelocity < 0) targetVelocity = 0;
-    }
 
     // flower
     private void updateFlower() {
@@ -179,45 +172,48 @@ public class RedTeleop extends robot {
 
     // flywheel
 
-    private void updateFlywheel() {
-        shooterVelTps = shooter.getVelocity();
 
-        if (voltageTimer.milliseconds() > 500) {
-            cachedVoltage = Math.max(voltageSensor.getVoltage(), 6.0);
-            voltageTimer.reset();
+    private void drawRobot() {
+        Pose p = follower.pose();
+        double x = p.x() - 70.75;
+        double y = p.y() - 70.75;
+        double heading = p.heading();
+
+        double halfL = 17.6 / 2.0;
+        double halfW = 11.1875 / 2.0;
+
+        double[] localX = { halfL, halfL, -halfL, -halfL };
+        double[] localY = { halfW, -halfW, -halfW, halfW };
+
+        double[] xs = new double[4];
+        double[] ys = new double[4];
+
+        double cos = Math.cos(heading);
+        double sin = Math.sin(heading);
+
+        for (int i = 0; i < 4; i++) {
+            xs[i] = x + localX[i] * cos - localY[i] * sin;
+            ys[i] = y + localX[i] * sin + localY[i] * cos;
         }
 
-        if (targetVelocity <= 0) {
-            setShooterPowerCached(0);
-            return;
-        }
+        TelemetryPacket packet = new TelemetryPacket();
+        Canvas canvas = packet.fieldOverlay();
 
-        double error = targetVelocity - shooterVelTps;
-        double ff = (kS + kV * targetVelocity) / cachedVoltage;
-        double power = ff + kP * error;
-        if (gamepad2.right_bumper) {
-            power += kShot;
-        }
-        double minPower = (error < -BRAKE_THRESHOLD) ? -MAX_BRAKE : 0.0;
-        power = Range.clip(power, minPower, 1.0);
-        setShooterPowerCached(power);
-    }
+        canvas.setStroke("#FF0000");
+        canvas.setStrokeWidth(2);
+        canvas.strokePolygon(xs, ys);
 
-    /** Only writes the motor when the power changed by more than the threshold. */
-    private void setShooterPowerCached(double power) {
-        boolean zeroChange = !Double.isNaN(lastShooterPower) && ((power == 0) != (lastShooterPower == 0));
-        if (Double.isNaN(lastShooterPower)
-                || zeroChange
-                || Math.abs(power - lastShooterPower) > POWER_DEADBAND) {
-            shooter.setPower(power);
-            lastShooterPower = power;
-        }
+        // Line pointing toward the front
+        canvas.strokeLine(x, y, x + halfL * cos, y + halfL * sin);
+
+        FtcDashboard.getInstance().sendTelemetryPacket(packet);
     }
 
     // misc
     private void pushTelemetry() {
         if (telemetryTimer.milliseconds() < 100) return;
         telemetryTimer.reset();
+        drawRobot();
         double v = shooterVelTps;
         telemetry.addData("target velocity", "%.0f", shooterSubsystem.velocity);
         telemetry.addData("turret error", "%.2f", turret.getErrorDeg());

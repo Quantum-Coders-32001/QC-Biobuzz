@@ -12,7 +12,6 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.config.RobotConstants;
 
-
 public class Turret {
 
     private final DcMotorEx motor;
@@ -24,27 +23,23 @@ public class Turret {
     private long lastNanos = System.nanoTime();
 
     private double omega = 0;
-    public void setOmega(double w) {
-        omega = w;
-    }
 
     // Turret state
     private double currentAngleDeg, targetAngleDeg;
-    private double turretX, turretY;
     private double aimX, aimY;
-    private double lastTargetDeg = Double.NaN;
     private double lastPower = 0;
 
     private boolean enabled = true;
 
     private PoseFuser fuser = null;
-    private boolean visionEnabled = true;
 
     private boolean manualTargetEnabled = false;
     private double manualTargetDeg = 0;
-    private boolean do360Motion = true;
 
+    private Alliance alliance = Alliance.BLUE;
+    private boolean useHighCell = true;
 
+    public enum Alliance { RED, BLUE }
 
     public Turret(DcMotorEx motor, boolean resetEncoder) {
         this.motor = motor;
@@ -54,7 +49,6 @@ public class Turret {
         motor.setDirection(TurretConfig.MOTOR_REVERSED
                 ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
     }
-
 
     public void setAlliance(Alliance a, Limelight3A ll) {
         alliance = a;
@@ -93,7 +87,7 @@ public class Turret {
         double dy = targetY - p.y();
         double driveRate = (dy * follower.velocity().vx - dx * follower.velocity().vy)
                 / Math.max(dx * dx + dy * dy, 100);
-        setOmega(follower.velocity().omega - driveRate);
+        omega = follower.velocity().omega - driveRate;
 
         update(p.x(), p.y(), p.heading(), targetX, targetY);
     }
@@ -103,14 +97,14 @@ public class Turret {
         double ticksPerDeg = (TurretConfig.TPR * TurretConfig.GEAR_RATIO) / 360.0;
         currentAngleDeg = TurretConfig.ENCODER_SIGN * motor.getCurrentPosition() / ticksPerDeg;
 
-        if (fuser != null && visionEnabled) {
+        if (fuser != null) {
             Pose f = fuser.update(new Pose(robotX, robotY, robotHeadingRad), currentAngleDeg);
             robotX = f.x();
             robotY = f.y();
         }
         double cos = Math.cos(robotHeadingRad), sin = Math.sin(robotHeadingRad);
-        turretX = robotX + TurretConfig.MOUNT_OFFSET_X * cos - TurretConfig.MOUNT_OFFSET_Y * sin;
-        turretY = robotY + TurretConfig.MOUNT_OFFSET_X * sin + TurretConfig.MOUNT_OFFSET_Y * cos;
+        double turretX = robotX + TurretConfig.MOUNT_OFFSET_X * cos - TurretConfig.MOUNT_OFFSET_Y * sin;
+        double turretY = robotY + TurretConfig.MOUNT_OFFSET_X * sin + TurretConfig.MOUNT_OFFSET_Y * cos;
 
         aimX = goalX;
         aimY = goalY;
@@ -135,7 +129,6 @@ public class Turret {
         }
         if (Double.isNaN(best)) best = Math.max(minDeg, Math.min(maxDeg, targetAngleDeg));
         targetAngleDeg = best;
-        lastTargetDeg = targetAngleDeg;
 
         lastPower = pidf(targetAngleDeg - currentAngleDeg);
 
@@ -144,14 +137,6 @@ public class Turret {
         if (enabled && !manualTargetEnabled && !atLimit) lastPower += ff;
 
         motor.setPower(lastPower);
-    }
-
-    public void update(Pose p) { update(p, 0, 0); }
-
-    public void update(Pose p, double goalDx, double goalDy) {
-        update(p.x(), p.y(), p.heading(),
-                TurretConfig.GOAL_X + goalDx,
-                TurretConfig.GOAL_Y + goalDy);
     }
 
     private double angleFF(double deg) {
@@ -185,68 +170,18 @@ public class Turret {
                 + TurretConfig.kD * derivative + staticFF;
     }
 
-
     public void enable() { enabled = true; }
-
-    /** Optional Limelight fusion. Safe if the Limelight isn't in the config: vision just stays off. */
-    public void initVision(Limelight3A ll, int pipeline) {
-        if (ll == null) { fuser = null; return; }
-        ll.pipelineSwitch(pipeline);
-        ll.start();                       // drop this line if you already start it in robot.java
-        fuser = new PoseFuser(ll);
-    }
-
-    public void setVisionEnabled(boolean on) { visionEnabled = on; }
-    public boolean isVisionEnabled() { return visionEnabled; }
-    public PoseFuser getFuser() { return fuser; }
-
     public void disable() { enabled = false; }
-    public boolean isEnabled() { return enabled; }
-
-    public void enable360Motion() { do360Motion = true; }
-    public void disable360Motion() { do360Motion = false; }
 
     public void setManualTarget(double deg) { manualTargetEnabled = true; manualTargetDeg = deg; }
-    public void clearManualTarget() { manualTargetEnabled = false; }
 
-    public void reset() {
-        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        lastTargetDeg = Double.NaN;
-        integralSum = 0;
-        firstRun = true;
+    /** Optional Limelight fusion. Safe if ll is null: vision just stays off. */
+    private void initVision(Limelight3A ll, int pipeline) {
+        if (ll == null) { fuser = null; return; }
+        ll.pipelineSwitch(pipeline);
+        ll.start();
+        fuser = new PoseFuser(ll);
     }
-
-    public enum Alliance { RED, BLUE }
-
-
-
-    private boolean aiming = false;
-    private Pose aimPose = null;
-    private Alliance alliance = Alliance.BLUE;
-    private boolean useHighCell = true;
-
-    public void startAiming() { aiming = true; }
-    public void stopAiming()  { aiming = false; }
-    public void setAiming(Alliance a) { alliance = a; aiming = true; }
-    public void setPose(Pose p) { aimPose = p; }
-
-    public void update() {
-        if (aiming && aimPose != null) {
-            if (aimPose.y() > TurretConfig.CELL_SWITCH_Y + CELL_HYST) useHighCell = true;
-            else if (aimPose.y() < CELL_SWITCH_Y - CELL_HYST) useHighCell = false;
-
-            double gx = alliance == Alliance.BLUE ? BLUE_CELL_X : RED_CELL_X;
-            double gy = useHighCell ? CELL_HIGH_Y : CELL_LOW_Y;
-            update(aimPose.x(), aimPose.y(), aimPose.heading(), gx, gy);
-        } else {
-            motor.setPower(0);
-            lastPower = 0;
-            firstRun = true;
-            integralSum = 0;
-        }
-    }
-
 
     public double getCurrentAngleDeg() { return currentAngleDeg; }
 
@@ -256,6 +191,4 @@ public class Turret {
     public double getTargetAngleDeg() { return targetAngleDeg; }
     public double getErrorDeg() { return targetAngleDeg - currentAngleDeg; }
     public double getPower() { return lastPower; }
-    public double getTurretX() { return turretX; }
-    public double getTurretY() { return turretY; }
 }

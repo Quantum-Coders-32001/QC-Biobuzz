@@ -1,10 +1,17 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+
+import com.pedropathing.ivy.Command;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
+
+
 
 public class shooter {
-
     public static double SLOPE = 7.75588;
     public static double INTERCEPT = 1618.00366;
 
@@ -22,18 +29,16 @@ public class shooter {
 
     private final DcMotorEx shooter;
 
-    public shooter(DcMotorEx motor) {
+    private final Servo gate;
+
+    public shooter(DcMotorEx motor, Servo gate) {
         this.shooter = motor;
+        this.gate = gate;
     }
 
     private void shooterControl(Pose pose) {
 
-        if (pose.y() < 46.75 || pose.y() > 94.75)  {
-            velocity = SLOPE * distance + INTERCEPT;
-        }
-        else {
-            velocity = 2050;
-        }
+        velocity = SLOPE * distance + INTERCEPT;
         currentVelocity = shooter.getVelocity();
 
         if (currentVelocity>=velocity+minThreshold+5 && currentVelocity <= velocity + maxThreshold + 10) {
@@ -43,6 +48,25 @@ public class shooter {
             isReady=false;
         }
 
+
+
+        if (currentVelocity < velocity + minThreshold) {
+            shooter.setPower(1);
+        } else if (currentVelocity > velocity + maxThreshold) {
+            shooter.setPower(0.1);
+        }
+    }
+
+    public void updateManual(double targetVelocity) {
+        velocity = targetVelocity;
+        currentVelocity = shooter.getVelocity();
+
+        if (currentVelocity>=velocity+minThreshold+5 && currentVelocity <= velocity + maxThreshold + 10) {
+            isReady = true;
+        }
+        else {
+            isReady=false;
+        }
 
 
         if (currentVelocity < velocity + minThreshold) {
@@ -62,6 +86,8 @@ public class shooter {
     public boolean isReady(){
         return isReady;
     }
+
+
 
 
 
