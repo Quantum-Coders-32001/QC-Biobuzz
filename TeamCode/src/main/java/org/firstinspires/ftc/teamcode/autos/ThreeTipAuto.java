@@ -8,10 +8,13 @@ import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
 import dev.anygeneric.blazeftc.BlazeDummyPlug;
+import dev.anygeneric.blazeftc.Hub;
+import dev.anygeneric.blazeftc_pedro.Pedro3SingleDataLocalizer;
 
 public class ThreeTipAuto extends robot {
 
@@ -70,23 +73,47 @@ public class ThreeTipAuto extends robot {
     public Path park() {
         return Paths.line(parkStart, park).linear(parkStart, park);
     }
+
     @Override
     public void init() {
         BlazeDummyPlug.initializeBlazeFTC(hardwareMap);
         BlazeDummyPlug.engageMotorAccel(hardwareMap);
         BlazeDummyPlug.engageServoAccel(hardwareMap);
-        initBot(AUTO);
+        initBotinAuto();
+        follower = Constants.create(hardwareMap);
+
+        Pedro3SingleDataLocalizer.setupPinpoint(follower, () -> {
+            follower.update();
+        });
+        follower.setPose(start);
+        BlazeDummyPlug.engageBulkReadAcceleration(
+                hardwareMap,
+                Hub.ExHub,
+                1,
+                () -> {
+                    // Fresh Expansion Hub bulk data is available here.
+                    return kotlin.Unit.INSTANCE;
+                }
+        );
         turret.setAiming(Turret.Alliance.BLUE);
         Scheduler.reset();
         follower.setPose(start);
-        follower.update();
+    }
+
+    @Override
+    public void start() {
+        BlazeDummyPlug.INSTANCE.run(0);
     }
 
     @Override
     public void loop() {
         turret.setPose(follower.pose());
         turret.startAiming();
-        turret.update();
+        turret.update(follower);
+    }
 
+    @Override
+    public void stop() {
+        BlazeDummyPlug.closeBlazeFTC();
     }
 }

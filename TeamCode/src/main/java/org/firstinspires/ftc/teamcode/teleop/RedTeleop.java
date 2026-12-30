@@ -89,11 +89,7 @@ public class RedTeleop extends robot {
         loopTimer = new looptimes(telemetry);
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(startX, startY, Math.toRadians(startHeadingDeg)));
-        turret.initVision(ll, PIPELINE_RED);
-        turret.setVisionEnabled(true);
-        if (turret.getFuser() != null) {
-            turret.getFuser().setAllowedTagRange(30, 37);
-        }
+        turret.setAlliance(Turret.Alliance.RED, ll);
     }
     @Override
 
@@ -160,7 +156,7 @@ public class RedTeleop extends robot {
             transferR.setPower(1);
             transferL.setPower(1);
         }
-        if (gamepad1.a) {
+        else if (gamepad1.a) {
             transferL.setPower(1);
             transferR.setPower(0.4);
         }
@@ -174,38 +170,11 @@ public class RedTeleop extends robot {
     // turret
     private void updateTurret() {
         if (gamepad1.yWasPressed()) aimOn = !aimOn;
-
         if (aimOn) turret.enable(); else turret.disable();
 
-        double targetX;
-        double targetY;
-        double x = Range.clip(pose.x(), 34.75, 70.75);
-        if (x < 52.75) {
-            targetX = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_X, goalX);
-            targetY = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_Y, goalY);
-        } else {
-            targetX = Range.scale(x, 52.75, 70.75, goalX, CELL_AIM_OTHER_ALT_X);
-            targetY = Range.scale(x, 52.75, 70.75, goalY, CELL_AIM_OTHER_ALT_Y);
-        }
         if (gamepad1.dpadUpWasPressed()) sotmOn = !sotmOn;
 
-        if (sotmOn) {
-            // shift the aim point against the robot's motion
-            targetX = targetX - follower.velocity().vx * TurretConfig.TOF_SEC;
-            targetY = targetY - follower.velocity().vy * TurretConfig.TOF_SEC;
-
-            // flywheel speed for the distance to that point
-            double d = Math.hypot(targetX - pose.x(), targetY - pose.y());
-            targetVelocity = 0.12 * d * d + 8.5 * d + 1500;
-        }
-        // how fast the turret must turn because the robot is driving past the aim point
-        double dx = targetX - pose.x();
-        double dy = targetY - pose.y();
-        double driveRate = (dy * follower.velocity().vx - dx * follower.velocity().vy)
-                / Math.max(dx * dx + dy * dy, 100);   // 100 avoids dividing by near zero
-
-        turret.setOmega(follower.velocity().omega - driveRate);
-        turret.update(pose.x(), pose.y(), pose.heading(), targetX, targetY);
+        turret.update(follower);
     }
 
     // flywheel

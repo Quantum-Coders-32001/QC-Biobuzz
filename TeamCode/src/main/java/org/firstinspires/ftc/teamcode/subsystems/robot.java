@@ -115,6 +115,62 @@ public abstract class robot extends OpMode {
         resetPosAndIMU(hardwareMap);
     }
 
+    public void initBotinAuto() {
+        turret = new Turret(hardwareMap.get(DcMotorEx.class, "turret"), true);
+
+        fl = hardwareMap.dcMotor.get("fl");
+        bl = hardwareMap.dcMotor.get("bl");
+        fr = hardwareMap.dcMotor.get("fr");
+        br = hardwareMap.dcMotor.get("br");
+
+        fl.setDirection(DcMotorSimple.Direction.FORWARD);
+        bl.setDirection(DcMotorSimple.Direction.FORWARD);
+        fr.setDirection(DcMotorSimple.Direction.REVERSE);
+        br.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        fl.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        fr.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        bl.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        br.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+
+        shooter = hardwareMap.get(DcMotorEx.class, "shooter");
+
+        shooterSubsystem = new shooter(shooter);
+
+        shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        transferL = hardwareMap.get(DcMotor.class, "lt");
+        transferR = hardwareMap.get(DcMotor.class, "rt");
+        transferL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        transferR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        transferL.setDirection(DcMotorSimple.Direction.REVERSE);
+        transferR.setDirection(DcMotorSimple.Direction.FORWARD);
+        transferL.setPower(0);
+        transferR.setPower(0);
+
+        gate = hardwareMap.get(Servo.class, "gate");
+        gate.setPosition(gateClosedPos);
+
+
+
+        rflwr = hardwareMap.get(Servo.class,"rflwr");
+        rflwr.setDirection(Servo.Direction.REVERSE);
+
+
+
+
+
+        voltageSensor = hardwareMap.voltageSensor.iterator().next();
+        currentVoltage = voltageSensor.getVoltage();
+
+        ll = hardwareMap.get(Limelight3A.class, "limelight");
+
+
+        resetPosAndIMU(hardwareMap);
+    }
+
 
     public double rflwr_down = 0.2;
     public double rflwr_up = 0.7;

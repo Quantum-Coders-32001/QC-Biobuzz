@@ -2,11 +2,15 @@ package org.firstinspires.ftc.teamcode.subsystems;
 
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.*;
 
+import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.Range;
+
+import org.firstinspires.ftc.teamcode.config.RobotConstants;
 
 
 public class Turret {
@@ -52,6 +56,48 @@ public class Turret {
     }
 
 
+    public void setAlliance(Alliance a, Limelight3A ll) {
+        alliance = a;
+        initVision(ll, a == Alliance.RED ? RobotConstants.PIPELINE_RED : RobotConstants.PIPELINE_BLUE);
+    }
+
+    public void update(Follower follower) {
+        Pose p = follower.pose();
+        boolean blue = alliance == Alliance.BLUE;
+
+        // do the math as if on red, then mirror for blue
+        double x = Range.clip(blue ? 141.5 - p.x() : p.x(), 34.75, 70.75);
+        double targetX, targetY;
+        if (x < 52.75) {
+            targetX = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_X, GOAL_X);
+            targetY = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_Y, GOAL_Y);
+        } else {
+            targetX = Range.scale(x, 52.75, 70.75, GOAL_X, CELL_AIM_OTHER_ALT_X);
+            targetY = Range.scale(x, 52.75, 70.75, GOAL_Y, CELL_AIM_OTHER_ALT_Y);
+        }
+        if (blue) targetX = 141.5 - targetX;
+
+        // switch cells based on which half the robot is in
+        if (p.y() > CELL_SWITCH_Y + CELL_HYST) useHighCell = true;
+        else if (p.y() < CELL_SWITCH_Y - CELL_HYST) useHighCell = false;
+        if (useHighCell) targetY = 141.5 - targetY;
+
+        // shoot on the move
+        if (sotmOn) {
+            targetX -= follower.velocity().vx * TOF_SEC;
+            targetY -= follower.velocity().vy * TOF_SEC;
+        }
+
+        // turning feed-forward
+        double dx = targetX - p.x();
+        double dy = targetY - p.y();
+        double driveRate = (dy * follower.velocity().vx - dx * follower.velocity().vy)
+                / Math.max(dx * dx + dy * dy, 100);
+        setOmega(follower.velocity().omega - driveRate);
+
+        update(p.x(), p.y(), p.heading(), targetX, targetY);
+    }
+
     public void update(double robotX, double robotY, double robotHeadingRad,
                        double goalX, double goalY) {
         double ticksPerDeg = (TurretConfig.TPR * TurretConfig.GEAR_RATIO) / 360.0;
@@ -78,10 +124,10 @@ public class Turret {
         double minDeg = -TurretConfig.MAX_LEFT_DEG;
         double maxDeg =  TurretConfig.MAX_RIGHT_DEG;
 
-// wrap to [-180, 180)
+        // wrap to [-180, 180)
         targetAngleDeg = ((targetAngleDeg + 180) % 360 + 360) % 360 - 180;
 
-// among equivalent angles, pick the one inside the limits that's closest to the turret
+        // among equivalent angles, pick the one inside the limits that's closest to the turret
         double best = Double.NaN;
         for (double c : new double[]{targetAngleDeg, targetAngleDeg + 360, targetAngleDeg - 360}) {
             if (c < minDeg || c > maxDeg) continue;
