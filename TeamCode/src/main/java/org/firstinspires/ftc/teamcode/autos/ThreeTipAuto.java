@@ -11,6 +11,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
+import dev.anygeneric.blazeftc.BlazeDummyPlug;
+
 public class ThreeTipAuto extends robot {
 
     private Follower follower;
@@ -70,6 +72,9 @@ public class ThreeTipAuto extends robot {
     }
     @Override
     public void init() {
+        BlazeDummyPlug.initializeBlazeFTC(hardwareMap);
+        BlazeDummyPlug.engageMotorAccel(hardwareMap);
+        BlazeDummyPlug.engageServoAccel(hardwareMap);
         initBot(AUTO);
         turret.setAiming(Turret.Alliance.BLUE);
         Scheduler.reset();

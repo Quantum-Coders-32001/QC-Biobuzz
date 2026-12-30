@@ -94,7 +94,6 @@ public class RedTeleop extends robot {
         if (turret.getFuser() != null) {
             turret.getFuser().setAllowedTagRange(30, 37);
         }
-        sotmOn = true;
     }
     @Override
 
@@ -156,13 +155,18 @@ public class RedTeleop extends robot {
 
     // transfer/intake
     private void updateTransfer() {
-        transferL.setPower(1);
         if (gamepad1.right_bumper) {
             gate.setPosition(gateOpenPos);
             transferR.setPower(1);
+            transferL.setPower(1);
+        }
+        if (gamepad1.a) {
+            transferL.setPower(1);
+            transferR.setPower(0.4);
         }
         else {
-            transferR.setPower(0.4);
+            transferR.setPower(0);
+            transferL.setPower(0);
             gate.setPosition(gateClosedPos);
         }
     }
@@ -175,15 +179,13 @@ public class RedTeleop extends robot {
 
         double targetX;
         double targetY;
-        if (pose.x() > 70.75) {
-            targetX = CELL_AIM_OTHER_ALT_X;
-            targetY = CELL_AIM_OTHER_ALT_Y;
-        } else if (pose.x() < 34.75) {
-            targetX = CELL_AIM_ALT_X;
-            targetY = CELL_AIM_ALT_Y;
+        double x = Range.clip(pose.x(), 34.75, 70.75);
+        if (x < 52.75) {
+            targetX = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_X, goalX);
+            targetY = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_Y, goalY);
         } else {
-            targetX = goalX;
-            targetY = goalY;
+            targetX = Range.scale(x, 52.75, 70.75, goalX, CELL_AIM_OTHER_ALT_X);
+            targetY = Range.scale(x, 52.75, 70.75, goalY, CELL_AIM_OTHER_ALT_Y);
         }
         if (gamepad1.dpadUpWasPressed()) sotmOn = !sotmOn;
 
@@ -196,7 +198,13 @@ public class RedTeleop extends robot {
             double d = Math.hypot(targetX - pose.x(), targetY - pose.y());
             targetVelocity = 0.12 * d * d + 8.5 * d + 1500;
         }
-        turret.setOmega(follower.velocity().omega);
+        // how fast the turret must turn because the robot is driving past the aim point
+        double dx = targetX - pose.x();
+        double dy = targetY - pose.y();
+        double driveRate = (dy * follower.velocity().vx - dx * follower.velocity().vy)
+                / Math.max(dx * dx + dy * dy, 100);   // 100 avoids dividing by near zero
+
+        turret.setOmega(follower.velocity().omega - driveRate);
         turret.update(pose.x(), pose.y(), pose.heading(), targetX, targetY);
     }
 
@@ -242,7 +250,7 @@ public class RedTeleop extends robot {
         if (telemetryTimer.milliseconds() < 100) return;
         telemetryTimer.reset();
         double v = shooterVelTps;
-        telemetry.addData("target velocity", "%.0f", targetVelocity);
+        telemetry.addData("target velocity", "%.0f", shooterSubsystem.velocity);
         telemetry.addData("turret error", "%.2f", turret.getErrorDeg());
         telemetry.addData("vel", v);
         telemetry.addData("Robot pos",follower.pose());
