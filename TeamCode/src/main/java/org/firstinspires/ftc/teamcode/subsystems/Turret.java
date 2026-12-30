@@ -19,6 +19,11 @@ public class Turret {
     private boolean firstRun = true;
     private long lastNanos = System.nanoTime();
 
+    private double omega = 0;
+    public void setOmega(double w) {
+        omega = w;
+    }
+
     // Turret state
     private double currentAngleDeg, targetAngleDeg;
     private double turretX, turretY;
@@ -87,6 +92,11 @@ public class Turret {
         lastTargetDeg = targetAngleDeg;
 
         lastPower = pidf(targetAngleDeg - currentAngleDeg);
+
+        double ff = TurretConfig.kOmega * omega;
+        boolean atLimit = (ff > 0 && currentAngleDeg >= maxDeg) || (ff < 0 && currentAngleDeg <= minDeg);
+        if (enabled && !manualTargetEnabled && !atLimit) lastPower += ff;
+
         motor.setPower(lastPower);
     }
 

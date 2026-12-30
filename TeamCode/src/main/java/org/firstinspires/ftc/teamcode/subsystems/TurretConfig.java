@@ -16,8 +16,10 @@ public class TurretConfig {
 
     public static double kP = 0.01;
     public static double kI = 0;
-    public static double kD = 0.000;
+    public static double kD = 0.0002;
     public static double kF = 0.086;
+
+    public static double kOmega = 0.045;
 
 
     public static double ROTATION_OFFSET = 0;
@@ -39,8 +41,8 @@ public class TurretConfig {
 
 
 
-    public static double TOF_SEC = 0.5;
-    private boolean sotmOn = false;
+    public static double TOF_SEC = 0.7;
+    public static boolean sotmOn = false;
 
     // btw reyansh the cell low y means the cell which has the lower y value on the pedro visalzer (
 
@@ -56,19 +58,7 @@ public class TurretConfig {
     public static final int FF_TABLE_STEP_DEG = 5;
     public static boolean USE_ANGLE_FF = true;
     public static double[] FF_TABLE = {
-            0.104, 0.111, 0.118, 0.134, 0.141, 0.138,  // -180 deg
-            0.134, 0.122, 0.132, 0.142, 0.159, 0.156,  // -150 deg
-            0.135, 0.122, 0.120, 0.130, 0.146, 0.136,  // -120 deg
-            0.129, 0.123, 0.138, 0.148, 0.143, 0.141,  // -90 deg
-            0.142, 0.139, 0.146, 0.160, 0.175, 0.170,  // -60 deg
-            0.162, 0.174, 0.184, 0.181, 0.154, 0.135,  // -30 deg
-            0.146, 0.165, 0.192, 0.182, 0.185, 0.188,  // 0 deg
-            0.193, 0.187, 0.178, 0.184, 0.189, 0.192,  // 30 deg
-            0.187, 0.184, 0.174, 0.180, 0.184, 0.175,  // 60 deg
-            0.146, 0.121, 0.115, 0.133, 0.152, 0.155,  // 90 deg
-            0.146, 0.137, 0.139, 0.135, 0.127, 0.121,  // 120 deg
-            0.117, 0.114, 0.118, 0.120, 0.124, 0.116,  // 150 deg
-            0.115  // 180 deg
+            0.128, 0.131, 0.144, 0.108, 0.121, 0.105, 0.127, 0.130, 0.127, 0.162, 0.131, 0.157, 0.154, 0.101, 0.115, 0.126, 0.149, 0.148, 0.161, 0.147, 0.164, 0.190, 0.129, 0.138, 0.158, 0.135, 0.149, 0.164, 0.168, 0.194, 0.158, 0.200, 0.191, 0.223, 0.132, 0.112, 0.136, 0.198, 0.192, 0.184, 0.175, 0.182, 0.175, 0.189, 0.184, 0.233, 0.181, 0.191, 0.160, 0.154, 0.154, 0.138, 0.178, 0.124, 0.113, 0.124, 0.122, 0.150, 0.150, 0.147, 0.168, 0.149, 0.206, 0.189, 0.144, 0.139, 0.164, 0.157, 0.161, 0.167, 0.182, 0.202, 0.193,  // 180 deg
     };
 
 }

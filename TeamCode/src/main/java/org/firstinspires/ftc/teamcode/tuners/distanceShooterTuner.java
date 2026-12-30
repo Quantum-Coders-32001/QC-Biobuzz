@@ -33,7 +33,6 @@ public class distanceShooterTuner extends robot {
         initBot(MANUAL);
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
-        update();
     }
 
     @Override
@@ -58,7 +57,6 @@ public class distanceShooterTuner extends robot {
             telemetry.log().add("dist=%s vel=%s", dist, velocity);
         }
 
-        update();
 
         turret.update(p.x(), p.y(), p.heading(), aimX, aimY);
 
@@ -74,7 +72,6 @@ public class distanceShooterTuner extends robot {
         }
 
 
-        setVelocity(velocity);
 
 
         if (gamepad1.a) {

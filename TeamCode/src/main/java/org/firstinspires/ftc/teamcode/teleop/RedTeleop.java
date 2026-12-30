@@ -5,6 +5,7 @@ import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_AL
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_ALT_Y;
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_X;
 import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.CELL_AIM_OTHER_ALT_Y;
+import static org.firstinspires.ftc.teamcode.subsystems.TurretConfig.sotmOn;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -21,6 +22,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Turret;
+import org.firstinspires.ftc.teamcode.subsystems.TurretConfig;
 import org.firstinspires.ftc.teamcode.subsystems.looptimes;
 import org.firstinspires.ftc.teamcode.subsystems.robot;
 
@@ -30,12 +32,17 @@ import java.util.List;
 @TeleOp(name = "Red Teleop", group = "teleop")
 public class RedTeleop extends robot {
     private looptimes loopTimer;
-    public static double startX = 28.361274458963166, startY = 9.144650849457541, startHeadingDeg = 90;
+
+
+    public static double startX = 8.75, startY = 5.5, startHeadingDeg = 180;
     public static double goalX = 57.6, goalY = 71.5;
 
     // fields:
     private Follower follower;
+    Pose pose;
+
     private boolean aimOn = true;
+
 
     public static double velocityStepTps = 15;
 
@@ -77,7 +84,7 @@ public class RedTeleop extends robot {
 
     @Override
     public void init() {
-        initBot(AUTO);
+        initBot(MANUAL);
 
         loopTimer = new looptimes(telemetry);
         follower = Constants.create(hardwareMap);
@@ -87,6 +94,7 @@ public class RedTeleop extends robot {
         if (turret.getFuser() != null) {
             turret.getFuser().setAllowedTagRange(30, 37);
         }
+        sotmOn = true;
     }
     @Override
 
@@ -95,16 +103,19 @@ public class RedTeleop extends robot {
         telemetryTimer.reset();
     }
     @Override
-
     public void loop() {
+        bulkManual();
+        follower.update();
+        pose = follower.pose();
+
         loopTimer.update();
         updateTurret();
-        updateTargetVelocity();
-        updategate();
         updateFlower();
         mecDrive();
+
+        shooterSubsystem.update(pose, turret);
         updateTransfer();
-        updateFlywheel();
+
         pushTelemetry();
     }
     @Override
@@ -141,39 +152,27 @@ public class RedTeleop extends robot {
 
     // gate
 
-    private void updategate() {
-        if (gamepad1.right_bumper) {
-            gate.setPosition(gateClosedPos);
-        }
-        else {
-            gate.setPosition(gateOpenPos);
-        }
 
-    }
 
     // transfer/intake
     private void updateTransfer() {
-        double power;
-        if (gamepad1.b) {
-            power = 1;
-        } else if (gamepad2.x) {
-            power = -0.5;
-        } else {
-            power = 0.0;
+        transferL.setPower(1);
+        if (gamepad1.right_bumper) {
+            gate.setPosition(gateOpenPos);
+            transferR.setPower(1);
         }
-        transferL.setPower(power);
-        transferR.setPower(power);
+        else {
+            transferR.setPower(0.4);
+            gate.setPosition(gateClosedPos);
+        }
     }
 
     // turret
     private void updateTurret() {
-        follower.update();
-
-        if (gamepad2.yWasPressed()) aimOn = !aimOn;
+        if (gamepad1.yWasPressed()) aimOn = !aimOn;
 
         if (aimOn) turret.enable(); else turret.disable();
 
-        Pose pose = follower.pose();
         double targetX;
         double targetY;
         if (pose.x() > 70.75) {
@@ -186,7 +185,18 @@ public class RedTeleop extends robot {
             targetX = goalX;
             targetY = goalY;
         }
+        if (gamepad1.dpadUpWasPressed()) sotmOn = !sotmOn;
 
+        if (sotmOn) {
+            // shift the aim point against the robot's motion
+            targetX = targetX - follower.velocity().vx * TurretConfig.TOF_SEC;
+            targetY = targetY - follower.velocity().vy * TurretConfig.TOF_SEC;
+
+            // flywheel speed for the distance to that point
+            double d = Math.hypot(targetX - pose.x(), targetY - pose.y());
+            targetVelocity = 0.12 * d * d + 8.5 * d + 1500;
+        }
+        turret.setOmega(follower.velocity().omega);
         turret.update(pose.x(), pose.y(), pose.heading(), targetX, targetY);
     }
 
@@ -236,6 +246,7 @@ public class RedTeleop extends robot {
         telemetry.addData("turret error", "%.2f", turret.getErrorDeg());
         telemetry.addData("vel", v);
         telemetry.addData("Robot pos",follower.pose());
+        telemetry.addData(".", sotmOn);
         loopTimer.show(telemetry);
         telemetry.update();
     }
