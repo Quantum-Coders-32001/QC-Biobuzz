@@ -70,7 +70,7 @@ public abstract class robot extends OpMode {
         shooterSubsystem = new shooter(shooter, gate);
 
         shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
 
         transferL = hardwareMap.get(DcMotor.class, "lt");
         transferR = hardwareMap.get(DcMotor.class, "rt");

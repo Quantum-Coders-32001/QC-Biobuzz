@@ -5,7 +5,8 @@ import com.acmerobotics.dashboard.config.Config;
 @Config
 public class TurretConfig {
 
-
+    public static final double CELL_MID_MIN_X = 46.77, CELL_MID_MAX_X = 70.98;
+    public static final double CELL_AIM_MID_X = 57.73, CELL_AIM_MID_Y = 52.91;
     public static double TPR = 8192;
 
     public static double GEAR_RATIO = 66.0 / 38.0;
@@ -14,7 +15,7 @@ public class TurretConfig {
 
     public static double THRESHOLD = 1;
 
-    public static double kP = 0.015;
+    public static double kP = 0.011;
     public static double kI = 0;
     public static double kD = 0.0002;
     public static double kF = 0.086;
@@ -30,7 +31,7 @@ public class TurretConfig {
 
     public static double OVERLAP_DEG = 7;
 
-    public static double GOAL_X = 57.6, GOAL_Y = 71.5;
+    public static double GOAL_X = 57.6, GOAL_Y = 53.66;
 
     public static double MAX_RIGHT_DEG = 180;
     public static double MAX_LEFT_DEG  = 205;

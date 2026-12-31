@@ -12,8 +12,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 
 public class shooter {
-    public static double SLOPE = 7.75588;
-    public static double INTERCEPT = 1618.00366;
+    public static double SLOPE = 4.67502;
+    public static double INTERCEPT = 1859.31463;
 
 
     public static double velocity = 2100;
@@ -53,7 +53,7 @@ public class shooter {
         if (currentVelocity < velocity + minThreshold) {
             shooter.setPower(1);
         } else if (currentVelocity > velocity + maxThreshold) {
-            shooter.setPower(0.1);
+            shooter.setPower(0);
         }
     }
 

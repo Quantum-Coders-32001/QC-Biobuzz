@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.tuners;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -24,6 +26,7 @@ public class distanceShooterTuner extends robot {
 
     @Override
     public void init() {
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         initBot(MANUAL);
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose);
@@ -52,7 +55,7 @@ public class distanceShooterTuner extends robot {
             velocity = velocity + 10;
         }
         if (gamepad1.dpadDownWasPressed()) {
-            velocity = velocity -10;
+            velocity = velocity - 10;
         }
 
         shooterSubsystem.updateManual(velocity);
@@ -60,9 +63,9 @@ public class distanceShooterTuner extends robot {
 
 
 
-        if (gamepad1.a) {
+        if (gamepad1.left_bumper) {
             transferL.setPower(1);
-            transferR.setPower(0.36);
+            transferR.setPower(0.5);
         } else {
             transferL.setPower(0);
             transferR.setPower(0);

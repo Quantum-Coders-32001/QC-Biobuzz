@@ -60,14 +60,17 @@ public class Turret {
         boolean blue = alliance == Alliance.BLUE;
 
         // do the math as if on red, then mirror for blue
-        double x = Range.clip(blue ? 141.5 - p.x() : p.x(), 34.75, 70.75);
+        double x = Range.clip(blue ? 141.5 - p.x() : p.x(), 0, 141.5);
         double targetX, targetY;
-        if (x < 52.75) {
-            targetX = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_X, GOAL_X);
-            targetY = Range.scale(x, 34.75, 52.75, CELL_AIM_ALT_Y, GOAL_Y);
+        if (x < CELL_MID_MIN_X) {
+            targetX = Range.scale(x, 0, CELL_MID_MIN_X, CELL_AIM_ALT_X, CELL_AIM_MID_X);
+            targetY = Range.scale(x, 0, CELL_MID_MIN_X, CELL_AIM_ALT_Y, CELL_AIM_MID_Y);
+        } else if (x <= CELL_MID_MAX_X) {
+            targetX = CELL_AIM_MID_X;
+            targetY = CELL_AIM_MID_Y;
         } else {
-            targetX = Range.scale(x, 52.75, 70.75, GOAL_X, CELL_AIM_OTHER_ALT_X);
-            targetY = Range.scale(x, 52.75, 70.75, GOAL_Y, CELL_AIM_OTHER_ALT_Y);
+            targetX = Range.scale(x, CELL_MID_MAX_X, 141.5, CELL_AIM_MID_X, CELL_AIM_OTHER_ALT_X);
+            targetY = Range.scale(x, CELL_MID_MAX_X, 141.5, CELL_AIM_MID_Y, CELL_AIM_OTHER_ALT_Y);
         }
         if (blue) targetX = 141.5 - targetX;
 

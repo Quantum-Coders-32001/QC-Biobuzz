@@ -144,19 +144,16 @@ public class RedTeleop extends robot {
 
     // transfer/intake
     private void updateTransfer() {
+
         if (gamepad1.right_bumper) {
             gate.setPosition(gateOpenPos);
             transferR.setPower(1);
             transferL.setPower(1);
         }
-        else if (gamepad1.a) {
-            transferL.setPower(1);
-            transferR.setPower(0.4);
-        }
         else {
-            transferR.setPower(0);
-            transferL.setPower(0);
             gate.setPosition(gateClosedPos);
+            transferL.setPower(1);
+            transferR.setPower(0.3);
         }
     }
 
