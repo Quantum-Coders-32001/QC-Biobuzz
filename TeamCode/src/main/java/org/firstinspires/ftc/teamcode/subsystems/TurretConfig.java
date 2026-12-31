@@ -5,7 +5,7 @@ import com.acmerobotics.dashboard.config.Config;
 @Config
 public class TurretConfig {
 
-    public static final double CELL_MID_MIN_X = 46.77, CELL_MID_MAX_X = 70.98;
+    public static final double CELL_MID_MIN_X = 0, CELL_MID_MAX_X = 94.75;
     public static final double CELL_AIM_MID_X = 57.73, CELL_AIM_MID_Y = 52.91;
     public static double TPR = 8192;
 

@@ -12,8 +12,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 
 public class shooter {
-    public static double SLOPE = 4.67502;
-    public static double INTERCEPT = 1859.31463;
+    public static double A = 0.099464;
+    public static double B = -1.259686;
+    public static double C = 1954.697;
 
 
     public static double velocity = 2100;
@@ -38,7 +39,7 @@ public class shooter {
 
     private void shooterControl(Pose pose) {
 
-        velocity = SLOPE * distance + INTERCEPT;
+        velocity = A * distance * distance + B * distance + C;
         currentVelocity = shooter.getVelocity();
 
         if (currentVelocity>=velocity+minThreshold+5 && currentVelocity <= velocity + maxThreshold + 10) {
