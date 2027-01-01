@@ -63,19 +63,20 @@ public class distanceShooterTuner extends robot {
 
 
 
-        if (gamepad1.left_bumper) {
+        if (gamepad1.right_bumper) {
+            gate.setPosition(gateOpenPos);
+            transferR.setPower(0.85);
+            transferL.setPower(0.6);
+        }
+
+        else if (gamepad1.a){
             transferL.setPower(1);
-            transferR.setPower(0.5);
-        } else {
+            transferR.setPower(0.3);
+        }
+        else {
+            gate.setPosition(gateClosedPos);
             transferL.setPower(0);
             transferR.setPower(0);
-        }
-        if (gamepad1.right_bumper) {
-            transferR.setPower(1);
-            transferL.setPower(1);
-            gate.setPosition(gateOpenPos);
-        } else {
-            gate.setPosition(gateClosedPos);
         }
 
         follower.update();
@@ -83,6 +84,7 @@ public class distanceShooterTuner extends robot {
         telemetry.addData("Velocity", "%.0f", currentVelocity);
         telemetry.addData("Aim X", "%.2f", aimX);
         telemetry.addData("Aim Y", "%.2f", aimY);
+        telemetry.addData("Current Distance","%.2f", shooterSubsystem.distance);
         telemetry.update();
     }
 }

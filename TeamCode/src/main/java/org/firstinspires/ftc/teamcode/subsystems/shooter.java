@@ -23,7 +23,7 @@ public class shooter {
 
     public static double minThreshold = -15;
 
-    private double currentVelocity;
+    public double currentVelocity;
 
     private boolean isReady;
 
@@ -39,10 +39,10 @@ public class shooter {
 
     private void shooterControl(Pose pose) {
 
-        velocity = A * distance * distance + B * distance + C;
+        velocity = A * distance * distance + B * distance + C+210;
         currentVelocity = shooter.getVelocity();
 
-        if (currentVelocity>=velocity+minThreshold+5 && currentVelocity <= velocity + maxThreshold + 10) {
+        if (currentVelocity>=velocity+minThreshold+10 && currentVelocity <= velocity + maxThreshold + 10) {
             isReady = true;
         }
         else {
@@ -77,7 +77,7 @@ public class shooter {
         }
     }
 
-    private double distance;
+    public double distance;
 
     public void update(Pose pose, Turret turret) {
         distance = Math.hypot(turret.getAimX() - pose.x(), turret.getAimY() - pose.y());

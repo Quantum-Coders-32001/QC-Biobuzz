@@ -23,7 +23,7 @@ public class ShooterTunerV3 extends robot {
     @Override
     public void init() {
         initBot(MANUAL);
-        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         telemetry = new MultipleTelemetry(
                 telemetry,
                 FtcDashboard.getInstance().getTelemetry()
@@ -43,17 +43,25 @@ public class ShooterTunerV3 extends robot {
         if (currentVelocity < velocity + minThreshold) {
             shooter.setPower(1);
         } else if (currentVelocity > velocity + maxThreshold) {
-            shooter.setPower(0.1);
+            shooter.setPower(0);
+        }
+        if (gamepad1.dpadUpWasPressed()) {
+            velocity = velocity + 10;
+        }
+        if (gamepad1.dpadDownWasPressed()) {
+            velocity = velocity - 10;
         }
     }
+
+
 
     private void updateTransfer() {
         if (gamepad1.b) {
             transferL.setPower(1);
-            transferR.setPower(0.4);
+            transferR.setPower(0.3);
         } else if (gamepad1.x){
-            transferL.setPower(1);
-            transferR.setPower(1);
+            transferL.setPower(0.4);
+            transferR.setPower(0.6);
         }
         else {
             transferL.setPower(0);
