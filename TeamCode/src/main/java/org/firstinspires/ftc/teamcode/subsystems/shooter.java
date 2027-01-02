@@ -12,9 +12,9 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 
 public class shooter {
-    public static double A = 0.099464;
-    public static double B = -1.259686;
-    public static double C = 1954.697;
+    public static double A = 0.102194;
+    public static double B = -6.991350;
+    public static double C = 2188.057;
 
 
     public static double velocity = 2100;
@@ -39,7 +39,7 @@ public class shooter {
 
     private void shooterControl(Pose pose) {
 
-        velocity = A * distance * distance + B * distance + C+210;
+        velocity = A * distance * distance + B * distance + C;
         currentVelocity = shooter.getVelocity();
 
         if (currentVelocity>=velocity+minThreshold+10 && currentVelocity <= velocity + maxThreshold + 10) {

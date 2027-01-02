@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+
 import com.acmerobotics.dashboard.config.Config;
 
 @Config
@@ -15,9 +16,9 @@ public class TurretConfig {
 
     public static double THRESHOLD = 1;
 
-    public static double kP = 0.011;
+    public static double kP = 0.014;
     public static double kI = 0;
-    public static double kD = 0.0006;
+    public static double kD = 0.0008;
     public static double kF = 0.086;
 
     public static double kOmega = 0.045;
@@ -34,12 +35,11 @@ public class TurretConfig {
     public static double GOAL_X = 57.6, GOAL_Y = 53.66;
 
     public static double MAX_RIGHT_DEG = 180;
-    public static double MAX_LEFT_DEG  = 205;
+    public static double MAX_LEFT_DEG = 205;
 
     public static double AIM_SHIFT_MAX_IN = 0;
     public static double AIM_SHIFT_RANGE_IN = 40;
     public static double AIM_SHIFT_SIGN = 1;
-
 
 
     public static double TOF_SEC = 0.7;
@@ -52,12 +52,25 @@ public class TurretConfig {
 
     public static final double CELL_AIM_ALT_Y = 61.61, CELL_AIM_ALT_X = 65.25;
 
-    public static final double CELL_AIM_OTHER_ALT_X = 49.75, CELL_AIM_OTHER_ALT_Y=56.75;
+    public static final double CELL_AIM_OTHER_ALT_X = 49.75, CELL_AIM_OTHER_ALT_Y = 56.75;
 
     // ---- Per-angle feed-forward table (-180 deg to +180 deg, 5 deg step) ----
     public static final int FF_TABLE_STEP_DEG = 5;
     public static boolean USE_ANGLE_FF = true;
     public static double[] FF_TABLE = {
-            0.114, 0.123, 0.149, 0.132, 0.137, 0.113, 0.137, 0.139, 0.149, 0.177, 0.165, 0.165, 0.117, 0.126, 0.115, 0.200, 0.210, 0.238, 0.289, 0.336, 0.377, 0.351, 0.369, 0.139, 0.144, 0.160, 0.169, 0.155, 0.206, 0.229, 0.182, 0.220, 0.209, 0.199, 0.139, 0.141, 0.189, 0.203, 0.236, 0.296, 0.314, 0.339, 0.382, 0.218, 0.249, 0.305, 0.334, 0.312, 0.236, 0.180, 0.220, 0.208, 0.247, 0.290, 0.133, 0.139, 0.138, 0.178, 0.229, 0.281, 0.297, 0.311, 0.354, 0.343, 0.311, 0.186, 0.211, 0.234, 0.207, 0.250, 0.260, 0.239, 0.300,
+            0.097, 0.105, 0.127, 0.112, 0.116, 0.096,  // -180 deg
+            0.116, 0.118, 0.127, 0.150, 0.140, 0.140,  // -150 deg
+            0.099, 0.107, 0.098, 0.170, 0.178, 0.202,  // -120 deg
+            0.246, 0.286, 0.320, 0.298, 0.314, 0.118,  // -90 deg
+            0.122, 0.136, 0.144, 0.132, 0.175, 0.195,  // -60 deg
+            0.155, 0.187, 0.178, 0.169, 0.118, 0.120,  // -30 deg
+            0.161, 0.173, 0.201, 0.252, 0.267, 0.288,  // 0 deg
+            0.325, 0.185, 0.212, 0.259, 0.284, 0.265,  // 30 deg
+            0.201, 0.153, 0.187, 0.177, 0.210, 0.246,  // 60 deg
+            0.113, 0.118, 0.117, 0.151, 0.195, 0.239,  // 90 deg
+            0.252, 0.264, 0.301, 0.292, 0.264, 0.158,  // 120 deg
+            0.179, 0.199, 0.176, 0.212, 0.221, 0.203,  // 150 deg
+            0.255  // 180 deg};
+
     };
 }

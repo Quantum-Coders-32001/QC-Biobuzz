@@ -103,8 +103,10 @@ public class RedTeleop extends robot {
     @Override
     public void loop() {
         bulkManual();
+
         follower.update();
         pose = follower.pose();
+
         loopTimer.update();
         updateTurret();
         updateFlower();
@@ -147,8 +149,8 @@ public class RedTeleop extends robot {
 
         if (gamepad1.right_bumper) {
             gate.setPosition(gateOpenPos);
-            transferR.setPower(0.85);
-            transferL.setPower(0.6);
+            transferR.setPower(1);
+            transferL.setPower(1);
         }
         else {
             gate.setPosition(gateClosedPos);
@@ -211,6 +213,8 @@ public class RedTeleop extends robot {
         if (telemetryTimer.milliseconds() < 100) return;
         telemetryTimer.reset();
         drawRobot();
+        telemetry.addData("Aim X", "%.2f", turret.getAimX());
+        telemetry.addData("Aim Y", "%.2f", turret.getAimY());
         double v = shooterVelTps;
         telemetry.addData("target velocity", "%.0f", shooterSubsystem.velocity);
         telemetry.addData("current velocity", "%.0f", shooterSubsystem.currentVelocity);

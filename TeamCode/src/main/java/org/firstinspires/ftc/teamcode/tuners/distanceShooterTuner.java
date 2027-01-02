@@ -35,6 +35,7 @@ public class distanceShooterTuner extends robot {
 
     @Override
     public void loop() {
+        bulkManual();
         Pose p = follower.pose();
 
         turret.update(follower);
@@ -47,7 +48,6 @@ public class distanceShooterTuner extends robot {
         }
 
 
-        bulkManual();
         mecDrive();
         currentVelocity = shooter.getVelocity();
 
@@ -84,7 +84,8 @@ public class distanceShooterTuner extends robot {
         telemetry.addData("Velocity", "%.0f", currentVelocity);
         telemetry.addData("Aim X", "%.2f", aimX);
         telemetry.addData("Aim Y", "%.2f", aimY);
-        telemetry.addData("Current Distance","%.2f", shooterSubsystem.distance);
+        telemetry.addData("Current Distance", "%.2f", Math.hypot(aimX - p.x(), aimY - p.y()));
+        telemetry.addData("Turret Error", "%.2f", turret.getErrorDeg());
         telemetry.update();
     }
 }
