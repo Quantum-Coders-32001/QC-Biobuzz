@@ -65,8 +65,8 @@ public class distanceShooterTuner extends robot {
 
         if (gamepad1.right_bumper) {
             gate.setPosition(gateOpenPos);
-            transferR.setPower(0.85);
-            transferL.setPower(0.6);
+            transferR.setPower(1);
+            transferL.setPower(1);
         }
 
         else if (gamepad1.a){
